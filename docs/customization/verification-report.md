@@ -52,3 +52,53 @@ Automated gates: `pnpm typecheck --filter=@karakeep/web` ✅, `pnpm --filter @ka
   browser, not a byte-level diff.
 - A5's first attempt aborted when the automation browser's tab crashed mid-request; the clean
   retry (confirmed by reload) passed. The crash was in the tooling, not the app.
+
+---
+
+## Re-verification after ADR-0005 fixes
+
+Card: `t_2095308d` (attempt 2) · Scope per the architect's re-verify comment: the two fixed ACs and
+their cascades, plus regression on the changed code paths. Base for this section: `91a6a9a5`
+(`fb3e5529` = A3 fix per ADR-0005 D-A3, `91a6a9a5` = C5 fix per D-C5).
+
+Contract update applied first: ADR-0005 (`348490f9`) amends requirements §3.4 (seed absence is
+omission, `staleTime`/`refetchOnMount` deliberately untouched) and AC-C5 (selection mode renders its
+own always-visible drag handle). Both previously failing rows were contract defects, not coder slips.
+
+Automated gates: `pnpm typecheck --filter=@karakeep/web` ✅ (re-run on `91a6a9a5`).
+
+**Verdict: PASS — both ACs fixed, no regression on the re-verify scope.**
+
+| # | Check | Verdict | Evidence | Notes |
+|---|-------|---------|----------|-------|
+| A3 | Enabling mirrors the current list into B | **PASS (fixed)** | `re-A3-paneB-mirrors-and-fetches.png` | Pane B now renders the mirrored list's cards. Exactly **one** `bookmarks.getBookmarks` request fires for pane B at enable time (`listId` + `-tag:private`), and the "No bookmarks yet" banner no longer shows for a seeded-empty state. `UpdatableBookmarksGrid.bookmarks` is optional and supplies `initialData` only for an authoritative server page (fb3e5529). |
+| A4 | Keyboard focus moves only in the active pane, both directions | PASS | `re-A4-focus-ring-paneB.png` | With dual mode on: 2× `j` on pane A paints the ring on a left-pane card only; after a pointerdown in pane B, `j j j` moves the ring to right-pane card i6 and `k` back to i4; pane A's ring disappears both ways. Real CDP key/mouse events used. |
+| A6 | Pane B has no checkboxes and emits no bulk mutation | PASS | `re-A5-A6-bulk-readonly-paneB.png` | Bulk edit on in pane A: pane A cards render the full-width `Select: <title>` control; pane B cards keep only hover Select/Archive/Favourite (bulk-readonly). Clicking pane B's Select button adds nothing to the bulk selection and emits **zero** network requests. |
+| A7 | Pane B pages independently | PASS | `re-A7-paneB-page2.png` | Reading Queue topped up to 23 items via `lists.addToList` (scratch seed data). Walking pane B's focus to the end fired exactly one cursor-follow-up `getBookmarks` (`cursor` present, `direction: forward`) — pane B only; pane A issued no refetch. Pane B card count grew 20→22. |
+| C5 | Partial multi-select → `2 of 3`, failed item stays selected | **PASS (fixed)** | `re-C5-partial-multiselect.png` | Bulk mode renders exactly one always-visible `[draggable]` handle per owned card. Selected 3 cards → dragged a selected card onto a fresh list with the 2nd `addToList` rejected: toast **"Moved 2 of 3 — 1 failed"** with Retry, exactly the failed id remains selected (bulk toolbar shows 1), the failed id is absent from the target list and present in the source (server-verified), 3 add attempts (1 rejected) and exactly 2 removes. |
+| A1 (regression) | Tree A changes only pane A | PASS | `re-A1-A9-single-pane-regression.png` | Navigating tree A to Reference: pane A = Reference, pane B keeps Reading Queue (both headers verified in DOM). |
+| A5 (regression) | Bulk delete from A deletes exactly A's selection | PASS | `re-A5-A6-bulk-readonly-paneB.png` | Selected 2 pane A cards, bulk delete: confirm dialog lists exactly those 2; one batched request carrying `bookmarks.deleteBookmark,bookmarks.deleteBookmark`; both panes refetch; counts update everywhere. |
+| A9 (regression) | Single-pane navigation/highlight/fold persistence | PASS | `re-A1-A9-single-pane-regression.png` | Shuffler off → 0 `[data-pane]` elements, clean URL, `j` focus ring works, Reading Queue tree fold state persisted. |
+| C1 (regression) | Two mutations, add then remove | PASS | — | Single-card drag to Reference: `lists.addToList` then `lists.removeFromList` (one each — the doubled lines in an earlier probe were an instrumentation artifact of two stacked fetch wrappers, not app traffic); toast "Moved to 📁 Reference"; server-verified membership: item in target once, removed from source. |
+| C2 (regression) | Add failure → source only | PASS | `re-C2-add-failure-source-only.png` | Injected `addToList` rejection: exactly one membership lookup + one rejected add, **zero** `removeFromList`, toast "Couldn't move to 📁 Reference", item stays in source only (server-verified). |
+| C3 (regression) | Remove failure → both lists + working retry | PASS | `re-C3-remove-failure-retry.png` | Injected `removeFromList` rejection: add succeeded, toast "Moved to 📁 Reference (still in 📚 Reading Queue)" with **Retry**; clicking Retry removed it from the source (server-verified: target only). |
+
+### Explicit reaffirmations (per the re-dispatch comment)
+
+- `apps/web/lib/providers.tsx` `staleTime: 60_000` and `refetchOnMount` are **unchanged**: `git diff
+  129a1874..HEAD -- apps/web/lib/providers.tsx` is empty, and ADR-0005's freshness tuning was not
+  introduced by either fix.
+- Pane A does **not** double-fetch its SSR page: in the A3 run the request log contained exactly one
+  `getBookmarks` request (pane B's); the SSR-seeded pane A query never re-issued.
+
+### Environment notes for this section
+
+- Same harness as attempt 1: headless Chromium over CDP against `pnpm dev:worktree` :3100, seeded db,
+  real CDP `Input.dispatchKeyEvent`/`dispatchMouseEvent` (synthetic key events do not reach
+  react-hotkeys-hook). HTML5 drag simulated with `DragEvent` + `DataTransfer` (payload types confirmed
+  on the wire: `application/x-karakeep-bookmark[-source]`).
+- One C5 evidence run's request log was contaminated by a leftover shim from a timed-out earlier
+  script; the authoritative C5 evidence is the clean request pattern from the previous run plus the
+  server-side membership check and the toast/selection state (all captured above).
+- The "N Issues" Next.js dev badge seen in some shots is the dev console logging the *injected*
+  rejection used for failure injection, not an app error.
