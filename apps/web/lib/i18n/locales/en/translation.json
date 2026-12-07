@@ -1121,6 +1121,11 @@
     "follow_us_on_x": "Follow us on X",
     "report_a_problem": "Report a problem"
   },
+  "privacy": {
+    "badge": "Private",
+    "reveal_show": "Show private bookmarks",
+    "reveal_hide": "Hide private bookmarks"
+  },
   "lists": {
     "all_lists": "All lists",
     "favourites": "Favourites",
