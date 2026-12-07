@@ -397,7 +397,7 @@ shared list to see the badge/avatar pair.
 | Property | Value |
 |---|---|
 | Variant | `variant="outline"` (quiet `border-input` square) |
-| Size | `size="default"` + `className="w-10 px-0"` → **40 × 40px** (`h-10` from `toggleVariants.size.default`, `w-10` + `px-0` overriding `px-3`). The adjacent `Button variant="ghost"` (`ListHeader.tsx:105–107`) passes no `size` prop, so it resolves to `default` = `h-10` (`packages/shared-react/components/ui/button.tsx:31`): both boxes are 40px tall and the `items-center` cluster has no 4px step |
+| Size | `size="default"` + `className="w-10 px-0"` → **40 × 40px** (`h-10` from `toggleVariants.size.default`; `cn` is `twMerge`, so the passed `px-0` wins over the variant's `px-3`, and `w-10` fixes the width). The adjacent `Button variant="ghost"` (`ListHeader.tsx:105–107`) passes no `size` prop, so it resolves to `default` = `h-10` (`packages/shared-react/components/ui/button.tsx:31`): both boxes are 40px tall and the `items-center` cluster has no 4px step |
 | Icon | `Eye` when revealed, `EyeOff` when hidden, `size-4`, `text-muted-foreground` |
 | On state | `data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary` |
 | Copy | hidden → "Show private bookmarks" (`privacy.reveal_show`), revealed → "Hide private bookmarks" (`privacy.reveal_hide`); same string on the `aria-label` and the tooltip |
