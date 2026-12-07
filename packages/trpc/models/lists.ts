@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, count, desc, eq, inArray, or, SQL, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, notInArray, or, SQL, sql } from "drizzle-orm";
 import invariant from "tiny-invariant";
 import { z } from "zod";
 
@@ -15,9 +15,11 @@ import {
   bookmarkLists,
   bookmarks,
   bookmarksInLists,
+  bookmarkTags,
   bookmarkTexts,
   listCollaborators,
   ruleEngineRulesTable,
+  tagsOnBookmarks,
   users,
 } from "@karakeep/db/schema";
 import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
@@ -41,6 +43,31 @@ import { zRuleEngineRuleEventSchema } from "@karakeep/shared/types/rules";
 
 interface ListCollaboratorEntry {
   membershipId: string;
+}
+
+/**
+ * ADR-0003: whether the viewer's list counts must leave out bookmarks tagged
+ * `private`. The preference travels in the tRPC context (it comes from the
+ * settings cookie) so `lists.stats` keeps taking no input. Callers without a
+ * preference (API keys, workers, public lists) keep the unfiltered count.
+ */
+function shouldHidePrivateBookmarks(ctx: AuthedContext): boolean {
+  return ctx.userPrefs !== undefined && !ctx.userPrefs.showPrivate;
+}
+
+/** Sub-select of the viewer's bookmarks carrying the `private` tag. */
+function privateBookmarkIdsQuery(ctx: AuthedContext) {
+  return ctx.db
+    .select({ id: tagsOnBookmarks.bookmarkId })
+    .from(tagsOnBookmarks)
+    .innerJoin(bookmarkTags, eq(tagsOnBookmarks.tagId, bookmarkTags.id))
+    .where(
+      and(
+        eq(bookmarkTags.userId, ctx.user.id),
+        // Same case-insensitive match the search qualifier uses.
+        sql`lower(${bookmarkTags.name}) = 'private'`,
+      ),
+    );
 }
 
 export abstract class List {
@@ -370,7 +397,17 @@ export abstract class List {
               size: count(),
             })
             .from(bookmarksInLists)
-            .where(inArray(bookmarksInLists.listId, manualListIds))
+            .where(
+              and(
+                inArray(bookmarksInLists.listId, manualListIds),
+                shouldHidePrivateBookmarks(ctx)
+                  ? notInArray(
+                      bookmarksInLists.bookmarkId,
+                      privateBookmarkIdsQuery(ctx),
+                    )
+                  : undefined,
+              ),
+            )
             .groupBy(bookmarksInLists.listId)
         : Promise.resolve([]),
       Promise.all(
@@ -1167,6 +1204,9 @@ export class SmartList extends List {
         and(
           eq(bookmarks.userId, this.ctx.user.id),
           await this.getBookmarksCondition(),
+          shouldHidePrivateBookmarks(this.ctx)
+            ? notInArray(bookmarks.id, privateBookmarkIdsQuery(this.ctx))
+            : undefined,
         ),
       );
     return results[0].count;
@@ -1233,7 +1273,17 @@ export class ManualList extends List {
     const results = await this.ctx.db
       .select({ count: count() })
       .from(bookmarksInLists)
-      .where(eq(bookmarksInLists.listId, this.list.id));
+      .where(
+        and(
+          eq(bookmarksInLists.listId, this.list.id),
+          shouldHidePrivateBookmarks(this.ctx)
+            ? notInArray(
+                bookmarksInLists.bookmarkId,
+                privateBookmarkIdsQuery(this.ctx),
+              )
+            : undefined,
+        ),
+      );
     return results[0].count;
   }
 

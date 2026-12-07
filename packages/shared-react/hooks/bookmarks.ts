@@ -217,12 +217,52 @@ export function useUpdateBookmarkTags(
             api.bookmarks.getBookmarks.infiniteQueryFilter({ tagId: id }),
           );
         });
+
+        // ADR-0003: a private bookmark is filtered server-side, so attaching or
+        // detaching the `private` tag changes which rows a list/search page
+        // should render. Invalidate the list queries, not just the tag-scoped
+        // ones, or the row stays until a manual reload (AC-B5).
+        if (touchesPrivateTag(api, queryClient, res, req)) {
+          scheduleInvalidateQueries(
+            queryClient,
+            api.bookmarks.getBookmarks.pathFilter(),
+          );
+        }
+
         scheduleInvalidateQueries(queryClient, api.tags.list.pathFilter());
         scheduleInvalidateQueries(queryClient, api.lists.stats.pathFilter());
         return opts?.onSuccess?.(res, req, meta, context);
       },
     }),
   );
+}
+
+const PRIVATE_TAG_NAME = "private";
+
+function touchesPrivateTag(
+  api: TRPCApi,
+  queryClient: ReturnType<typeof useQueryClient>,
+  res: { attached: string[]; detached: string[] },
+  req: {
+    attach: { tagId?: string; tagName?: string }[];
+    detach: { tagId?: string; tagName?: string }[];
+  },
+): boolean {
+  // The editor attaches new tags by name and detaches existing ones by id.
+  const byName = [...req.attach, ...req.detach].some(
+    (tag) => tag.tagName?.toLowerCase() === PRIVATE_TAG_NAME,
+  );
+  if (byName) {
+    return true;
+  }
+  const knownTags = queryClient.getQueryData(api.tags.list.queryKey())?.tags;
+  const privateTagId = knownTags?.find(
+    (tag) => tag.name === PRIVATE_TAG_NAME,
+  )?.id;
+  if (privateTagId === undefined) {
+    return false;
+  }
+  return [...res.attached, ...res.detached].includes(privateTagId);
 }
 
 /**

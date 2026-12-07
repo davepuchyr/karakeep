@@ -47,6 +47,13 @@ export type RequestAuth =
     }
   | null;
 
+export interface UserPrefs {
+  // Whether the caller wants bookmarks tagged `private` to be revealed.
+  // Absent for non-web callers (API keys, workers), which keep the
+  // unfiltered behaviour.
+  showPrivate: boolean;
+}
+
 export interface Context {
   user: User | null;
   auth?: RequestAuth;
@@ -54,6 +61,7 @@ export interface Context {
   req: {
     ip: string | null;
   };
+  userPrefs?: UserPrefs;
 }
 
 export interface AuthedContext {
@@ -63,6 +71,7 @@ export interface AuthedContext {
   req: {
     ip: string | null;
   };
+  userPrefs?: UserPrefs;
 }
 
 // Avoid exporting the entire t-object

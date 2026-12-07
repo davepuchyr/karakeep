@@ -11,6 +11,7 @@ import { useTRPC } from "@karakeep/shared-react/trpc";
 import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
 import { ZBookmarkList } from "@karakeep/shared/types/lists";
 
+import { PrivacyRevealToggle } from "../bookmarks/PrivacyBadge";
 import QueryExplainerTooltip from "../search/QueryExplainerTooltip";
 import { ListOptions } from "./ListOptions";
 import {
@@ -20,8 +21,10 @@ import {
 
 export default function ListHeader({
   initialData,
+  trailing,
 }: {
   initialData: ZBookmarkList;
+  trailing?: React.ReactNode;
 }) {
   const api = useTRPC();
   const { t } = useTranslation();
@@ -97,10 +100,12 @@ export default function ListHeader({
               </>
             )}
             <ListCollaboratorsIcons list={list} />
+            {trailing}
           </div>
         </div>
       </div>
       <div className="flex shrink-0 items-center">
+        <PrivacyRevealToggle />
         <ListOptions list={list}>
           <Button variant="ghost">
             <MoreHorizontal className="size-6" />

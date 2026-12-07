@@ -17,6 +17,7 @@ import useBulkActionsStore from "@/lib/bulkActions";
 import { useBulkEditEnabled } from "@/lib/bulkEditContext";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
+import { isPrivateBookmark } from "@/lib/privacy";
 import {
   bookmarkLayoutSwitch,
   useBookmarkDisplaySettings,
@@ -46,6 +47,7 @@ import BookmarkFavicon from "./BookmarkFavicon";
 import BookmarkFormattedCreatedAt from "./BookmarkFormattedCreatedAt";
 import { getDisplayDomain } from "./FooterLinkURL";
 import BookmarkOwnerIcon from "./BookmarkOwnerIcon";
+import { PrivacyBadge, PrivacyColumn } from "./PrivacyBadge";
 import {
   ArchivedActionIcon,
   CARD_ICON_BUTTON_CLASS,
@@ -572,8 +574,16 @@ function ListView({
           )}
         >
           {showTitle && title && (
-            <div className={cn(CARD_TITLE_CLASS, "sm:line-clamp-2")}>
-              {title}
+            <div className="flex min-w-0 items-start gap-1.5">
+              <PrivacyColumn bookmark={bookmark} />
+              <div
+                className={cn(
+                  CARD_TITLE_CLASS,
+                  "min-w-0 flex-1 shrink sm:line-clamp-2",
+                )}
+              >
+                {title}
+              </div>
             </div>
           )}
           {excerpt && (
@@ -646,6 +656,7 @@ function GridView({
     : "max-sm:h-40 max-sm:flex-none";
   const hasTitleLink = showTitle && !!title;
   const hasNoteInFixedHeight = isFixedHeight && !!note;
+  const isPrivate = isPrivateBookmark(bookmark);
 
   return (
     <div
@@ -662,7 +673,11 @@ function GridView({
       data-bookmark-index={bookmarkIndex}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
-      <OwnerIndicator bookmark={bookmark} className="left-2 top-2" />
+      <OwnerIndicator
+        bookmark={bookmark}
+        className={cn("left-2 top-2", isPrivate && "left-8")}
+      />
+      {isPrivate && <PrivacyBadge bookmark={bookmark} />}
       {!hasTitleLink && <KeyboardPreviewLink bookmark={bookmark} />}
       <CardToolbar bookmark={bookmark} />
       {img ? (
@@ -775,6 +790,7 @@ function CompactView({
       {bookmark.content.type === BookmarkTypes.ASSET && (
         <ImageIcon className="size-4 shrink-0 text-muted-foreground" />
       )}
+      <PrivacyColumn bookmark={bookmark} />
       {showTitle ? (
         <div className="line-clamp-2 min-w-0 flex-1 break-words font-medium sm:line-clamp-none sm:truncate">
           {title ?? (

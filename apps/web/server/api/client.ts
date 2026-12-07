@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { getServerAuthSession } from "@/server/auth";
 import { getClientIp } from "@/server/clientIp";
+import { getUserLocalSettings } from "@/lib/userLocalSettings/userLocalSettings";
 
 import { db } from "@karakeep/db";
 import { Context, createCallerFactory } from "@karakeep/trpc";
@@ -45,6 +46,9 @@ export const createContext = async (
     const hdrs = await headers();
     ip = getClientIp(hdrs);
   }
+  // ADR-0003: the reveal preference travels to procedures through the tRPC
+  // context, sourced from the same settings cookie server components read.
+  const { showPrivate } = await getUserLocalSettings();
   return {
     user: session?.user ?? null,
     auth: session?.user
@@ -56,6 +60,7 @@ export const createContext = async (
     req: {
       ip,
     },
+    userPrefs: { showPrivate },
   };
 };
 

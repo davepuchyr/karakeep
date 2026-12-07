@@ -57,6 +57,7 @@ import type {
   ZPublicBookmark,
 } from "@karakeep/shared/types/bookmarks";
 import type { ZCursor } from "@karakeep/shared/types/pagination";
+import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
 import {
   getBookmarkLinkAssetIdOrUrl,
   getBookmarkTitle,
@@ -66,6 +67,7 @@ import { htmlToPlainText } from "@karakeep/shared/utils/htmlUtils";
 import { AuthedContext } from "..";
 import { mapDBAssetTypeToUserType } from "../lib/attachments";
 import { getPreferredLinkPreview } from "../lib/linkPreview";
+import { getBookmarksConditionFromMatcher } from "../lib/search";
 import { Asset } from "./assets";
 import { List } from "./lists";
 
@@ -473,6 +475,24 @@ export class Bookmark extends BareBookmark {
       }
     }
 
+    // ADR-0003: an explicit search qualifier (e.g. `-tag:private`) is ANDed
+    // with whatever scope the caller asked for. It must never replace the
+    // list/tag/feed scope, otherwise a qualifier could widen the query.
+    let searchQueryCondition: SQL | undefined;
+    if (input.searchQuery?.trim()) {
+      const parsedSearchQuery = parseSearchQuery(input.searchQuery);
+      if (parsedSearchQuery.result !== "full" || !parsedSearchQuery.matcher) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "searchQuery must be a complete set of qualifiers",
+        });
+      }
+      searchQueryCondition = await getBookmarksConditionFromMatcher(
+        ctx,
+        parsedSearchQuery.matcher,
+      );
+    }
+
     // Build cursor condition for pagination
     const buildCursorCondition = (
       createdAtCol: typeof bookmarks.createdAt,
@@ -524,6 +544,7 @@ export class Bookmark extends BareBookmark {
       includesOthersBookmarks = false,
     ): (SQL | undefined)[] => [
       smartListCondition,
+      searchQueryCondition,
       buildStateFilter(
         bookmarks.archived,
         input.archived,
