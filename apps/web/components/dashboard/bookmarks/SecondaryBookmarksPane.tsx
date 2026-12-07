@@ -10,6 +10,8 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { useTranslation } from "@/lib/i18n/client";
+import { withPrivacyFilter } from "@/lib/privacy";
+import { useRevealPrivate } from "@/lib/privacy-reveal";
 import { usePanesStore } from "@/lib/store/usePanesStore";
 import { Columns2 } from "lucide-react";
 
@@ -21,12 +23,15 @@ import UpdatableBookmarksGrid from "./UpdatableBookmarksGrid";
 /**
  * Pane B. Rendered entirely on the client: the list object comes from the
  * sidebar tree's `useBookmarkLists()` cache (no extra request), and the grid
- * owns its own infinite query seeded with an empty first page.
+ * owns its own infinite query with no seed, so it fetches on mount. The query
+ * carries the privacy qualifier so the grid matches pane A (ADR-0003), whose
+ * header also renders the reveal toggle in this pane.
  */
 export default function SecondaryBookmarksPane() {
   const { t } = useTranslation();
   const secondaryListId = usePanesStore((state) => state.secondaryListId);
   const { data: listsData } = useBookmarkLists();
+  const { reveal } = useRevealPrivate();
 
   if (!secondaryListId) {
     return (
@@ -54,8 +59,7 @@ export default function SecondaryBookmarksPane() {
       <div className="flex flex-col gap-3">
         <ListHeader initialData={list} />
         <UpdatableBookmarksGrid
-          query={{ listId: list.id }}
-          bookmarks={{ bookmarks: [], nextCursor: null }}
+          query={withPrivacyFilter({ listId: list.id }, reveal)}
           ownsBulkState={false}
           paneId="right"
         />

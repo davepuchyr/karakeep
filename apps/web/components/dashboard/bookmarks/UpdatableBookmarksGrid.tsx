@@ -19,6 +19,7 @@ import { BookmarkGridContextProvider } from "@karakeep/shared-react/hooks/bookma
 import { useTRPC } from "@karakeep/shared-react/trpc";
 
 import BookmarksGrid from "./BookmarksGrid";
+import BookmarksGridSkeleton from "./BookmarksGridSkeleton";
 
 export default function UpdatableBookmarksGrid({
   query,
@@ -28,7 +29,12 @@ export default function UpdatableBookmarksGrid({
   paneId = "left",
 }: {
   query: Omit<ZGetBookmarksRequest, "sortOrder" | "includeContent">; // Sort order comes from user local settings
-  bookmarks: ZGetBookmarksResponse;
+  /**
+   * An authoritative first page (the server component's SSR seed). Omit it
+   * entirely when nothing has been rendered yet: `initialData` counts as just
+   * fetched, so an empty seed would suppress the initial request (ADR-0005 D-A3).
+   */
+  bookmarks?: ZGetBookmarksResponse;
   showEditorCard?: boolean;
   /** When false the grid never reads or writes the global bulk-selection store. */
   ownsBulkState?: boolean;
@@ -62,21 +68,31 @@ export default function UpdatableBookmarksGrid({
     clearNewItemTarget,
   ]);
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } =
-    useInfiniteQuery(
-      api.bookmarks.getBookmarks.infiniteQueryOptions(
-        { ...finalQuery, useCursorV2: true },
-        {
-          initialData: () => ({
-            pages: [initialBookmarks],
-            pageParams: [query.cursor ?? null],
-          }),
-          initialCursor: null,
-          getNextPageParam: (lastPage) => lastPage.nextCursor,
-          refetchOnMount: true,
-        },
-      ),
-    );
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isPending,
+    refetch,
+  } = useInfiniteQuery(
+    api.bookmarks.getBookmarks.infiniteQueryOptions(
+      { ...finalQuery, useCursorV2: true },
+      {
+        ...(initialBookmarks
+          ? {
+              initialData: () => ({
+                pages: [initialBookmarks],
+                pageParams: [query.cursor ?? null],
+              }),
+            }
+          : {}),
+        initialCursor: null,
+        getNextPageParam: (lastPage) => lastPage.nextCursor,
+        refetchOnMount: true,
+      },
+    ),
+  );
 
   // The server rendered the first page in this order already.
   const renderedSortOrder = useRef(sortOrder);
@@ -88,10 +104,15 @@ export default function UpdatableBookmarksGrid({
     refetch();
   }, [sortOrder, refetch]);
 
-  const grid = (
+  // With no authoritative seed the query starts empty and pending: show the
+  // skeleton instead of an empty grid, whose banner would claim the list is
+  // genuinely empty before the request has resolved (ADR-0005 D-A3).
+  const grid = isPending ? (
+    <BookmarksGridSkeleton />
+  ) : (
     <BulkEditEnabledProvider enabled={ownsBulkState ? undefined : false}>
       <BookmarksGrid
-        bookmarks={data.pages.flatMap((b) => b.bookmarks)}
+        bookmarks={data?.pages.flatMap((b) => b.bookmarks) ?? []}
         hasNextPage={hasNextPage}
         fetchNextPage={fetchNextPage}
         isFetchingNextPage={isFetchingNextPage}
