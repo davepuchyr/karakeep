@@ -1389,6 +1389,11 @@
     "hybrid_placeholder": "Search by words or meaning…",
     "semantic_placeholder": "Describe what you remember…"
   },
+  "shuffler": {
+    "toggle": "Shuffler",
+    "pane_b_empty_title": "Choose a list for this pane",
+    "pane_b_empty_description": "Pick a list in the sidebar on the right."
+  },
   "preview": {
     "view_original": "View original",
     "open_on_host": "Open on {{host}}",

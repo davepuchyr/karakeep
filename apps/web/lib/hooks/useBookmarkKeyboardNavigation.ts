@@ -22,6 +22,10 @@ interface UseBookmarkKeyboardNavigationOptions {
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   fetchNextPage: () => void;
+  /** False while another pane owns the keyboard (dual mode). */
+  enabled?: boolean;
+  /** Scopes focused-card scrolling to this grid, so panes don't scroll each other. */
+  containerSelector?: string;
 }
 
 type MoveBookmarkFocus = (offset: number, maxIndex: number) => void;
@@ -92,6 +96,7 @@ function useBookmarkFocusNavigation({
   isFetchingNextPage,
   fetchNextPage,
   disabled,
+  containerSelector,
 }: UseBookmarkKeyboardNavigationOptions & { disabled: boolean }) {
   const { focusedIndex, isNavigating, moveBy, clearFocus, setFocusedIndex } =
     useKeyboardNavigationStore();
@@ -120,18 +125,21 @@ function useBookmarkFocusNavigation({
   ]);
 
   useEffect(() => {
-    if (focusedIndex >= 0 && isNavigating) {
-      const el = document.querySelector(
-        `[data-bookmark-index="${focusedIndex}"]`,
-      );
+    if (!disabled && focusedIndex >= 0 && isNavigating) {
+      const selector = `[data-bookmark-index="${focusedIndex}"]`;
+      const root = containerSelector
+        ? document.querySelector(containerSelector)
+        : document;
+      const el = root?.querySelector(selector);
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
     }
-  }, [focusedIndex, isNavigating]);
+  }, [containerSelector, disabled, focusedIndex, isNavigating]);
 
   useEffect(() => {
     if (
+      !disabled &&
       isNavigating &&
       focusedIndex === bookmarks.length - 1 &&
       hasNextPage &&
@@ -141,6 +149,7 @@ function useBookmarkFocusNavigation({
     }
   }, [
     bookmarks.length,
+    disabled,
     fetchNextPage,
     focusedIndex,
     hasNextPage,
@@ -601,6 +610,8 @@ export function useBookmarkKeyboardNavigation({
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
+  enabled = true,
+  containerSelector,
 }: UseBookmarkKeyboardNavigationOptions) {
   const { t } = useTranslation();
   const shortcutsDialogOpen = useKeyboardNavigationStore(
@@ -610,7 +621,8 @@ export function useBookmarkKeyboardNavigation({
     (state) => state.newItemDialogOpen,
   );
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const disabled = shortcutsDialogOpen || newItemDialogOpen || deleteDialogOpen;
+  const disabled =
+    !enabled || shortcutsDialogOpen || newItemDialogOpen || deleteDialogOpen;
   const hasBookmarks = bookmarks.length > 0;
   const canMutateBookmark = useBookmarkOwnership();
   const bulkActionsStore = useBulkActionsStore();
@@ -654,6 +666,7 @@ export function useBookmarkKeyboardNavigation({
     isFetchingNextPage,
     fetchNextPage,
     disabled,
+    containerSelector,
   });
 
   const { withFocusedBookmark, withOwnedFocusedBookmark } =

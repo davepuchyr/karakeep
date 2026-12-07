@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import UploadDropzone from "@/components/dashboard/UploadDropzone";
+import { BulkEditEnabledProvider } from "@/lib/bulkEditContext";
+import type { PaneId } from "@/lib/hooks/useActivePane";
 import { useNewItemTargetStore } from "@/lib/store/useNewItemTargetStore";
 import {
   useBookmarkDisplaySettings,
@@ -22,10 +24,15 @@ export default function UpdatableBookmarksGrid({
   query,
   bookmarks: initialBookmarks,
   showEditorCard = false,
+  ownsBulkState = true,
+  paneId = "left",
 }: {
   query: Omit<ZGetBookmarksRequest, "sortOrder" | "includeContent">; // Sort order comes from user local settings
   bookmarks: ZGetBookmarksResponse;
   showEditorCard?: boolean;
+  /** When false the grid never reads or writes the global bulk-selection store. */
+  ownsBulkState?: boolean;
+  paneId?: PaneId;
   itemsPerPage?: number;
 }) {
   const api = useTRPC();
@@ -42,12 +49,18 @@ export default function UpdatableBookmarksGrid({
   const setNewItemTarget = useNewItemTargetStore((state) => state.setQuery);
   const clearNewItemTarget = useNewItemTargetStore((state) => state.clearQuery);
   useEffect(() => {
-    if (!showEditorCard) {
+    if (!ownsBulkState || !showEditorCard) {
       return;
     }
     setNewItemTarget(finalQuery);
     return () => clearNewItemTarget(finalQuery);
-  }, [showEditorCard, finalQuery, setNewItemTarget, clearNewItemTarget]);
+  }, [
+    ownsBulkState,
+    showEditorCard,
+    finalQuery,
+    setNewItemTarget,
+    clearNewItemTarget,
+  ]);
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, refetch } =
     useInfiniteQuery(
@@ -76,13 +89,17 @@ export default function UpdatableBookmarksGrid({
   }, [sortOrder, refetch]);
 
   const grid = (
-    <BookmarksGrid
-      bookmarks={data.pages.flatMap((b) => b.bookmarks)}
-      hasNextPage={hasNextPage}
-      fetchNextPage={fetchNextPage}
-      isFetchingNextPage={isFetchingNextPage}
-      showEditorCard={showEditorCard && showNewItemCard}
-    />
+    <BulkEditEnabledProvider enabled={ownsBulkState ? undefined : false}>
+      <BookmarksGrid
+        bookmarks={data.pages.flatMap((b) => b.bookmarks)}
+        hasNextPage={hasNextPage}
+        fetchNextPage={fetchNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        showEditorCard={showEditorCard && showNewItemCard}
+        ownsBulkState={ownsBulkState}
+        paneId={paneId}
+      />
+    </BulkEditEnabledProvider>
   );
 
   return (

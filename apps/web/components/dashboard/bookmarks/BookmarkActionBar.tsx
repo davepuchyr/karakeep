@@ -7,7 +7,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useSession } from "@/lib/auth/client";
-import useBulkActionsStore from "@/lib/bulkActions";
+import { useBulkEditEnabled } from "@/lib/bulkEditContext";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
 import { useUserSettings } from "@/lib/userSettings";
@@ -36,9 +36,7 @@ export function FavouriteButton({
   const { t } = useTranslation();
   const { data: session } = useSession();
   const demoMode = !!useClientConfig().demoMode;
-  const isBulkEditEnabled = useBulkActionsStore(
-    (state) => state.isBulkEditEnabled,
-  );
+  const isBulkEditEnabled = useBulkEditEnabled();
   // No success toast: the star itself shows the result
   const { mutate } = useUpdateBookmark({
     onError: () => {
@@ -112,9 +110,7 @@ export default function BookmarkActionBar({
 }) {
   const { t } = useTranslation();
   const { bookmarkClickAction } = useUserSettings();
-  const isBulkEditEnabled = useBulkActionsStore(
-    (state) => state.isBulkEditEnabled,
-  );
+  const isBulkEditEnabled = useBulkEditEnabled();
   // Only links can open anywhere but the preview. Everywhere else the card
   // click already does what this button would.
   const showPreviewButton =

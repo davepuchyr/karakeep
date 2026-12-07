@@ -5,10 +5,13 @@ import NoBookmarksBanner from "@/components/dashboard/bookmarks/NoBookmarksBanne
 import { ActionButton } from "@/components/ui/action-button";
 import ActionConfirmingDialog from "@/components/ui/action-confirming-dialog";
 import useBulkActionsStore from "@/lib/bulkActions";
+import { useActivePane } from "@/lib/hooks/useActivePane";
+import type { PaneId } from "@/lib/hooks/useActivePane";
 import { useBookmarkKeyboardNavigation } from "@/lib/hooks/useBookmarkKeyboardNavigation";
 import { useTranslation } from "@/lib/i18n/client";
 import { useInBookmarkGridStore } from "@/lib/store/useInBookmarkGridStore";
 import { useKeyboardNavigationStore } from "@/lib/store/useKeyboardNavigationStore";
+import { useDualLayout } from "@/lib/store/usePanesStore";
 import {
   bookmarkLayoutSwitch,
   useBookmarkLayout,
@@ -51,12 +54,16 @@ function StyledBookmarkCard({
 const BookmarkGridItem = memo(function BookmarkGridItem({
   bookmark,
   index,
+  keyboardActive,
 }: {
   bookmark: ZBookmark;
   index: number;
+  /** Only the active pane paints the keyboard focus ring (AC-A4). */
+  keyboardActive: boolean;
 }) {
   const isFocused = useKeyboardNavigationStore(
-    (state) => state.isNavigating && state.focusedIndex === index,
+    (state) =>
+      keyboardActive && state.isNavigating && state.focusedIndex === index,
   );
 
   return (
@@ -104,23 +111,40 @@ function getColumnsForViewport(userColumns: number, viewportWidth: number) {
   return userColumns;
 }
 
-function useActiveGridColumns(userColumns: number) {
+/**
+ * In dual mode a pane is roughly half of `main` (the sidebars are 288px each at
+ * `xl`, plus the 8px gutter). Clamp columns to what fits a pane instead of
+ * letting a 6-column preference produce 46px slivers (design spec §1.3).
+ */
+function getDualPaneColumns(userColumns: number, viewportWidth: number) {
+  const paneContentWidth = (viewportWidth - 288 - 288 - 8) / 2 - 32 - 12;
+  const maxPaneColumns = Math.max(1, Math.floor(paneContentWidth / 168));
+  return Math.min(userColumns, maxPaneColumns);
+}
+
+function useActiveGridColumns(userColumns: number, isDualLayout: boolean) {
   const [activeColumns, setActiveColumns] = useState(userColumns);
 
   useEffect(() => {
     let animationFrame: number | null = null;
+    const computeColumns = () => {
+      const columns = getColumnsForViewport(userColumns, window.innerWidth);
+      return isDualLayout
+        ? getDualPaneColumns(columns, window.innerWidth)
+        : columns;
+    };
     const updateActiveColumns = () => {
       if (animationFrame !== null) {
         return;
       }
       animationFrame = window.requestAnimationFrame(() => {
         animationFrame = null;
-        setActiveColumns(getColumnsForViewport(userColumns, window.innerWidth));
+        setActiveColumns(computeColumns());
       });
     };
 
     const updateActiveColumnsImmediately = () => {
-      setActiveColumns(getColumnsForViewport(userColumns, window.innerWidth));
+      setActiveColumns(computeColumns());
     };
 
     updateActiveColumnsImmediately();
@@ -131,7 +155,7 @@ function useActiveGridColumns(userColumns: number) {
         window.cancelAnimationFrame(animationFrame);
       }
     };
-  }, [userColumns]);
+  }, [isDualLayout, userColumns]);
 
   return activeColumns;
 }
@@ -143,6 +167,8 @@ export default function BookmarksGrid({
   isFetchingNextPage = false,
   showEditorCard = false,
   isSearch = false,
+  ownsBulkState = true,
+  paneId = "left",
 }: {
   bookmarks: ZBookmark[];
   showEditorCard?: boolean;
@@ -150,11 +176,18 @@ export default function BookmarksGrid({
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   fetchNextPage?: () => void;
+  /** When false this grid never registers with the global bulk/selection stores. */
+  ownsBulkState?: boolean;
+  paneId?: PaneId;
 }) {
   const { t } = useTranslation();
   const layout = useBookmarkLayout();
   const gridColumns = useGridColumns();
-  const activeGridColumns = useActiveGridColumns(gridColumns);
+  const isDualLayout = useDualLayout();
+  const activeGridColumns = useActiveGridColumns(gridColumns, isDualLayout);
+  const { isActivePane } = useActivePane(paneId);
+  const keyboardActive = !isDualLayout || isActivePane;
+  const keyboardScope = isDualLayout ? `[data-pane="${paneId}"]` : undefined;
   const setVisibleBookmarks = useBulkActionsStore(
     (state) => state.setVisibleBookmarks,
   );
@@ -163,9 +196,10 @@ export default function BookmarksGrid({
     (state) => state.setInBookmarkGrid,
   );
   const withinListContext = useBookmarkListContext();
+  const displayColumns = isDualLayout ? activeGridColumns : gridColumns;
   const breakpointConfig = useMemo(
-    () => getBreakpointConfig(gridColumns),
-    [gridColumns],
+    () => getBreakpointConfig(displayColumns),
+    [displayColumns],
   );
   const { ref: loadMoreRef, inView: loadMoreButtonInView } = useInView();
 
@@ -188,9 +222,14 @@ export default function BookmarksGrid({
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
+    enabled: keyboardActive,
+    containerSelector: keyboardScope,
   });
 
   useEffect(() => {
+    if (!ownsBulkState) {
+      return;
+    }
     setVisibleBookmarks(bookmarks);
     setListContext(withinListContext);
 
@@ -198,14 +237,23 @@ export default function BookmarksGrid({
       setVisibleBookmarks([]);
       setListContext(undefined);
     };
-  }, [bookmarks, setListContext, setVisibleBookmarks, withinListContext]);
+  }, [
+    bookmarks,
+    ownsBulkState,
+    setListContext,
+    setVisibleBookmarks,
+    withinListContext,
+  ]);
 
   useEffect(() => {
+    if (!ownsBulkState) {
+      return;
+    }
     setInBookmarkGrid(true);
     return () => {
       setInBookmarkGrid(false);
     };
-  }, [setInBookmarkGrid]);
+  }, [ownsBulkState, setInBookmarkGrid]);
 
   useEffect(() => {
     if (loadMoreButtonInView && hasNextPage && !isFetchingNextPage) {
@@ -232,7 +280,12 @@ export default function BookmarksGrid({
       </StyledBookmarkCard>
     ),
     ...bookmarks.map((bookmark, index) => (
-      <BookmarkGridItem key={bookmark.id} bookmark={bookmark} index={index} />
+      <BookmarkGridItem
+        key={bookmark.id}
+        bookmark={bookmark}
+        index={index}
+        keyboardActive={keyboardActive}
+      />
     )),
   ];
   return (

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import ErrorFallback from "@/components/dashboard/ErrorFallback";
 import Header from "@/components/dashboard/header/Header";
+import SecondaryBookmarksPane from "@/components/dashboard/bookmarks/SecondaryBookmarksPane";
+import DashboardPanes from "@/components/dashboard/panes/DashboardPanes";
 import DemoModeBanner from "@/components/DemoModeBanner";
 import { Separator } from "@/components/ui/separator";
 import LoadingSpinner from "@/components/ui/spinner";
@@ -13,11 +15,13 @@ export default function SidebarLayout({
   children,
   mobileSidebar,
   sidebar,
+  secondarySidebar,
   modal,
 }: {
   children: React.ReactNode;
   mobileSidebar: React.ReactNode;
   sidebar: React.ReactNode;
+  secondarySidebar?: React.ReactNode;
   modal?: React.ReactNode;
 }) {
   return (
@@ -33,12 +37,13 @@ export default function SidebarLayout({
             <Separator />
           </div>
           {modal}
-          <div className="min-h-30 container p-4">
+          <DashboardPanes secondaryPane={<SecondaryBookmarksPane />}>
             <ErrorBoundary fallback={<ErrorFallback />}>
               <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
             </ErrorBoundary>
-          </div>
+          </DashboardPanes>
         </main>
+        {secondarySidebar}
       </div>
     </div>
   );

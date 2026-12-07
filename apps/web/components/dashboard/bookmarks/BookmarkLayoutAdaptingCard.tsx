@@ -14,6 +14,7 @@ import {
 import { useSession } from "@/lib/auth/client";
 import { BOOKMARK_DRAG_MIME } from "@/lib/bookmark-drag";
 import useBulkActionsStore from "@/lib/bulkActions";
+import { useBulkEditEnabled } from "@/lib/bulkEditContext";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
 import {
@@ -231,7 +232,7 @@ function BulkEditSelectionOverlay({ bookmark }: { bookmark: ZBookmark }) {
   const isSelected = useBulkActionsStore((s) =>
     s.isBookmarkSelected(bookmark.id),
   );
-  const isBulkEditEnabled = useBulkActionsStore((s) => s.isBulkEditEnabled);
+  const isBulkEditEnabled = useBulkEditEnabled();
   const toggleBookmark = useBulkActionsStore((state) => state.toggleBookmark);
   const { data: session } = useSession();
   const { t } = useTranslation();
@@ -427,9 +428,7 @@ function CardHoverActions({
  * 32px buttons, and only for pointers that can hover.
  */
 function CompactRowActions({ bookmark }: { bookmark: ZBookmark }) {
-  const isBulkEditEnabled = useBulkActionsStore(
-    (state) => state.isBulkEditEnabled,
-  );
+  const isBulkEditEnabled = useBulkEditEnabled();
   return (
     <div
       className={cn(
@@ -457,9 +456,7 @@ function CardToolbar({
   // For compact rows, which have the other actions in a place of their own
   starOnly?: boolean;
 }) {
-  const isBulkEditEnabled = useBulkActionsStore(
-    (state) => state.isBulkEditEnabled,
-  );
+  const isBulkEditEnabled = useBulkEditEnabled();
   const isSelected = useBulkActionsStore((state) =>
     state.isBookmarkSelected(bookmark.id),
   );
@@ -753,9 +750,7 @@ function CompactView({
 }: Props) {
   const { t } = useTranslation();
   const { showTitle } = useBookmarkDisplaySettings();
-  const isBulkEditEnabled = useBulkActionsStore(
-    (state) => state.isBulkEditEnabled,
-  );
+  const isBulkEditEnabled = useBulkEditEnabled();
 
   return (
     <div
