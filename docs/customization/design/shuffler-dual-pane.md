@@ -105,8 +105,11 @@ text column in pane A. Compact layout leaves the title 191px minus the 16px priv
 narrow but not broken, and it is the price of 50/50; no layout is forced, the user's `useBookmarkLayout`
 choice still applies to both panes.
 
-Grid/masonry needs one extra rule: `getColumnsForViewport` currently reads `window.innerWidth`
-(`BookmarksGrid.tsx:92–105`), so a 6-column user setting would produce six 46px columns in a 303px pane.
+Grid/masonry needs one extra rule: `getColumnsForViewport` takes `viewportWidth` as a parameter
+(`BookmarksGrid.tsx:92`, thresholds `:95–104`) and both of its call sites pass `window.innerWidth`
+(`:118` and `:123`, inside `useActiveGridColumns`, `:107–123`), so a 6-column user setting would produce six
+46px columns in a 303px pane.
+
 **In dual mode only**, columns are clamped by the *pane's* measured width:
 
 ```
@@ -149,7 +152,7 @@ is owned by the selection card `t_285295f5`, not by the shell card; §11 carries
 | Component | `apps/web/components/shared/sidebar/SidebarItem.tsx`, rendered with `onSelect` + `active` after the §3.3 extension (at this base: `<Link>` only, `:60–71`) |
 | Icon | lucide `Columns2`, size 18, matching the `size={18}` of the other nav icons (`app/dashboard/layout.tsx:65–90`) |
 | Label | "Shuffler" (`shuffler.toggle`) |
-| Render | `<li>` + `rounded-lg px-3 py-2` — inherited (`SidebarItem.tsx:45–57`, classes at `:47–48`); the controlled branch swaps only the inner `<Link>` for `<button type="button">`, same classes |
+| Render | `<li>` carries `rounded-lg` (`SidebarItem.tsx:47`); `px-3 py-2` sits on the inner `<Link>` (`:63`). Both are on the row, so its height is `py-2` 8 + 8 + the `text-sm` line box = 36px. The controlled branch swaps only that inner `<Link>` for `<button type="button">`, same classes |
 | Slot | `Sidebar` gains an optional `navTrailing?: React.ReactNode` rendered as the last `<li>` of the first `<ul>` (`Sidebar.tsx:23–32`); default `undefined` = today |
 | Client boundary | new file `apps/web/components/dashboard/panes/ShufflerToggle.tsx` (client), passed in from `app/dashboard/layout.tsx` — see §12 |
 | Hidden below `xl` | `<li className="hidden xl:block">` |
@@ -286,8 +289,9 @@ list in tree B:
   `ListCollaboratorsIcons`), so it is inside the header text block and adds no row and no height.
 - Component: `Badge variant="outline"` from `apps/web/components/ui/badge.tsx` with `className="text-muted-foreground"`,
   lucide `Columns2` at `size-3`, copy "Same as left pane" (`shuffler.mirrored`).
-- Why not `variant="secondary"`: `secondary` is `bg-secondary`, which is the **same hsl value as `panel`**
-  (210 40% 96.1% light, 0 0% 11% dark) — the pill would be an invisible rectangle. `outline` at least draws
+- Why not `variant="secondary"`: `secondary` is `bg-secondary`, which equals `--panel` **exactly** in light mode
+  (both `210 40% 96.1%`, ratio 1.00) and sits only 1.15:1 above it in dark (`0 0% 10.5%` against `0 0% 3.9%`;
+  11% is `--accent`, not `--secondary`) — the pill would be an invisible rectangle. `outline` at least draws
   `border-border` around the text, and the text itself is 6.28:1.
 - The badge is read-only, `pointer-events-none`, `aria-hidden` on the icon; the visible text is the accessible
   name, so no `aria-label` is needed.
@@ -352,11 +356,12 @@ floating 16px hole at the row's leading edge.
 
 ### 6.4 Grid and masonry: corner badge (`BookmarkLayoutAdaptingCard.tsx:670–690`)
 
-- Position: `absolute left-1.5 top-1.5 z-40` — the corner slot, 16px square content box.
+- Position: `absolute left-1.5 top-1.5 z-40` — 6px in from the card's top-left corner, a 20px box (`size-5`).
 - Surface: the existing floating-tile recipe, reused verbatim from `TOOLBAR_TILE_CLASS`
   (`BookmarkLayoutAdaptingCard.tsx:335`): `border bg-background/90 shadow-sm backdrop-blur-sm`, `rounded` at
-  `size-5` (20px) so the 14px glyph has 3px of air.
-- Glyph: `Lock` `size-3`, `text-foreground` (17.3:1 over a mid-grey image at 90% white).
+  `size-5` (20px) — the same box as the owner avatar (`size-5`, `BookmarkOwnerIcon.tsx:23`), which leaves
+  4px of air a side around the 12px `size-3` glyph.
+- Glyph: `Lock` `size-3` (12px), `text-foreground` (17.3:1 over a mid-grey image at 90% white).
 - Collision rule: `OwnerIndicator` also uses the leading corner (`left-2 top-2`, `BookmarkLayoutAdaptingCard.tsx:668`)
   and is hover-only (`opacity-0 … group-hover:opacity-100`). When a card is private **and** in a shared list,
   the owner avatar shifts to `left-8` for that card only. Both are 20px, `z-40`, no overlap, no reflow.
@@ -392,7 +397,7 @@ shared list to see the badge/avatar pair.
 | Property | Value |
 |---|---|
 | Variant | `variant="outline"` (quiet `border-input` square) |
-| Size | `size="sm"` + `className="size-9 px-0"` → 36px square, the same height as the adjacent `Button variant="ghost"` (`ListHeader.tsx:105–107`), which is a default 36px button carrying a `size-6` icon |
+| Size | `size="default"` + `className="w-10 px-0"` → **40 × 40px** (`h-10` from `toggleVariants.size.default`, `w-10` + `px-0` overriding `px-3`). The adjacent `Button variant="ghost"` (`ListHeader.tsx:105–107`) passes no `size` prop, so it resolves to `default` = `h-10` (`packages/shared-react/components/ui/button.tsx:31`): both boxes are 40px tall and the `items-center` cluster has no 4px step |
 | Icon | `Eye` when revealed, `EyeOff` when hidden, `size-4`, `text-muted-foreground` |
 | On state | `data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary` |
 | Copy | hidden → "Show private bookmarks" (`privacy.reveal_show`), revealed → "Hide private bookmarks" (`privacy.reveal_hide`); same string on the `aria-label` and the tooltip |
@@ -405,8 +410,9 @@ that looks off while it is on is a privacy failure, so the on state must be unam
 in `primary-foreground`. Off is transparent with a hairline border.
 
 **Why icon-only.** At 1280 the pane's interior box is 303px and the header already spends 64px on the list
-icon, 16px on the gap and 36px on the overflow button. A text label would push the `text-2xl` title into a
-harder truncation than it already has. The tooltip and `aria-label` carry the words. The button is always
+icon, 16px on the gap, 40px on this toggle and 48px on the overflow button (`size-6` icon + `px-3` a side,
+40px tall — `ListHeader.tsx:105–107`). A text label would push the `text-2xl` title into a harder truncation
+than it already has. The tooltip and `aria-label` carry the words. The button is always
 present, on or off, so toggling reflows nothing.
 
 **Dual mode quirk, accepted:** both panes reuse `ListHeader`, so two identical toggles appear, both bound to
@@ -442,7 +448,8 @@ main        sm:overflow-hidden            ← was sm:overflow-y-auto; SidebarLay
 
 **Scrollbar treatment — no double gutter.**
 
-- Reuse the existing `.sidebar-scrollbar` rule (`tooling/tailwind/globals.css:84–117`): 6px width, transparent
+- Reuse the existing `.sidebar-scrollbar` rule (`tooling/tailwind/globals.css:84–117`, last declaration `:116`,
+  closing brace `:117`): 6px width, transparent
   track, thumb transparent until `:hover`/`:focus-within`, 15% then 25% `muted-foreground`, plus the Firefox
   `scrollbar-width: thin` / `scrollbar-color` pair. **No new CSS class** — reusing a class named "sidebar" on a
   pane is a naming debt, not a styling one; renaming it is out of scope.
@@ -517,7 +524,7 @@ them first.
 | `accent` on `background` (nav rows, pressed row) | 1.09 | 1.21 | subtle by design; the leading bar carries the state |
 | `accent/50` on `background` | 1.05 | 1.08 | effectively invisible — this is why §2 adds the bar and §7 overrides the on state |
 | `foreground` on `background/90` over a 35%-luma image (corner badge) | 17.3 | 18.0 | ✔ |
-| `secondary` on `panel` (why the mirror badge is `outline`, not `secondary`) | 1.09 | 1.06 | ✘ invisible |
+| `secondary` on `panel` (why the mirror badge is `outline`, not `secondary`) | 1.00 | 1.15 | ✘ identical in light (`--secondary` and `--panel` are the same `210 40% 96.1%` triple), 1.15 in dark — invisible |
 
 ## 10. Changes vs today (AC-5)
 
@@ -530,9 +537,9 @@ Every row is a deliberate divergence; anything not listed here must look exactly
 | 3 | Global nav | Home, Search, Tags, Highlights, Archive, Wrapped | + one 36px *Shuffler* row after Archive, xl-only | the control (§2) |
 | 4 | Nav height below the list | Separator, `AllLists`, version, flush after Archive/Wrapped | same, pushed down 44px at ≥1280 | side effect of row 3; nothing shifts below 1280 |
 | 5 | Panel interior | one surface, no seams | one surface + 1px full-height hairline | two panes, one frame (§3) |
-| 6 | List/compact rows | title flush to the text column / after the type icon | title shifted 22px (list) / 16px (compact) right for **all** rows | reserved privacy column, constant `x` (§6) |
+| 6 | List/compact rows | title flush to the text column / after the type icon | title shifted 22px (list) / **24px** (compact) right for **all** rows (`60px − 36px`, §6.3) | reserved privacy column, constant `x` (§6) |
 | 7 | Grid/masonry cards | nothing in the top-left corner except the hover-only owner avatar | persistent lock badge; owner avatar moves to `left-8` on private rows of shared lists | grid has no title rail (§6.4) |
-| 8 | List header | `[title/meta] … [⋯]` | `[title/meta] [Reveal 36px] [⋯]`; a 20px "Same as left pane" badge in pane B's meta row | reveal + mirror marker (§7, §5.2) |
+| 8 | List header | `[title/meta] … [⋯]` | `[title/meta] [Reveal 40px] [⋯]`; a 20px "Same as left pane" badge in pane B's meta row | reveal + mirror marker (§7, §5.2) |
 | 9 | Grid columns | from `window.innerWidth` | in dual mode, from the pane's width (`floor(w/168)`, ≤ user setting) | 6 columns in a 303px pane is unreadable (§1.3) |
 | 10 | Bulk affordances | checkboxes/bulk bar on every grid | unchanged in pane A, absent in pane B (`ownsBulkState=false`) | `adr/0002` — behaviour, listed because it is visible |
 | 11 | Everything below 1280 | as today | as today: no control, no second sidebar, no ring, single-pane pixels identical | AC-A8 |
