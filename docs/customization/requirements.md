@@ -101,14 +101,16 @@ mode**; the default path preserves today's behaviour exactly:
 ### 3.4 Pane B rendering
 
 Pane B is client-rendered, which your state choice makes consistent: `UpdatableBookmarksGrid` is already a
-client component with `useInfiniteQuery(api.bookmarks.getBookmarks.infiniteQueryOptions({useCursorV2:true}))`
-and accepts an empty seed.
+client component with `useInfiniteQuery(api.bookmarks.getBookmarks.infiniteQueryOptions({useCursorV2:true}))`.
+
+It is passed **no seed at all**. An empty `initialData` page is indistinguishable from a just-fetched server
+page to `useInfiniteQuery` (fresh for the global `staleTime`), so pane B would render "No bookmarks yet" and
+never fetch — the AC-A3 failure at `129a1874`. See `adr/0005` D-A3.
 
 ```tsx
 <BookmarkListContextProvider list={node.item}>
   <UpdatableBookmarksGrid
     query={{ listId: node.item.id }}
-    bookmarks={{ bookmarks: [], nextCursor: null }}
     ownsBulkState={false}
   />
 </BookmarkListContextProvider>
@@ -223,6 +225,12 @@ both lists rather than neither.
   the action completes the move.
 - **AC-C4** Dropping onto a smart list produces zero network mutations.
 - **AC-C5** A 3-item drag where item 2 fails reports `2 of 3` and keeps item 2 selected.
+
+> Render path for AC-C5 (amendment, `adr/0005` D-C5): the drag source must be reachable **in selection mode**.
+> With bulk edit on, the card's only drag source is a `DragHandle` rendered by the bulk branch of
+> `CardToolbar` / `CompactRowActions`, visible without hover, `pointer-events-auto`, stacked above the
+> selection overlay. A drag payload assembled behind an unreachable affordance does not satisfy AC-C5.
+
 - **AC-C6** Hovering a collapsed folder highlights it and does not expand it; the drop lands in that list.
 
 ---
