@@ -155,12 +155,17 @@ existing server component `<Bookmarks>`.
 Privacy is a **tag** named `private` — no database column, no migration. Filtering is a **server-side search
 string**, not a column predicate and not a post-fetch filter:
 
-- Hidden (default): `query.searchQuery = "-tag:private"`.
+- Hidden (default): the query carries `searchQuery = "-tag:private"`.
 - Revealed: the qualifier is dropped.
 
 Rationale: list queries page by **cursor** (`zCursorV2`). Client-side filtering would desynchronise page
 boundaries, `numBookmarks` counts in the tree, and search results. The existing parser already produces
-`{type:"tagName", tagName:"private", inverse:true}` for `-tag:private`, so this needs no server change.
+`{type:"tagName", tagName:"private", inverse:true}` for `-tag:private`, so no new parser is written.
+
+Transport (ADR-0003 v4): `getBookmarks` accepts an optional `searchQuery` string that is ANDed with the
+existing scope; the reveal flag lives in the `hoarder-user-local-settings` cookie as `showPrivate` (default
+`false`) so server components, tRPC procedures (`ctx.userPrefs`) and client components read one value. Counts
+are excluded inside `List.getSizes` from that same preference — the tree's `lists.stats` call takes no input.
 
 Attach/detach uses the existing tRPC path inside the app (`bookmarks.updateTags`) — the v1 REST endpoints
 (`POST`/`DELETE /api/v1/bookmarks/{id}/tags`) remain the external-API surface and the verification handle,
@@ -170,8 +175,9 @@ not the UI implementation.
 
 - A **privacy column** in list/compact layout: `16px` indicator column, left of the title, rendering a lock
   glyph for tagged items and nothing otherwise. Cards in grid layout get a corner badge instead.
-- A **reveal toggle** in the list header (`ListHeader`), persisted in `localStorage` under
-  `karakeep-show-private`, **default off**.
+- A **reveal toggle** in the list header (`ListHeader`) and on the search surface, persisted as `showPrivate`
+  in the `hoarder-user-local-settings` cookie, **default off**. `localStorage["karakeep-show-private"]` is
+  withdrawn (an async server component cannot read it).
 - Toggling re-issues the list query; it does not filter in memory.
 
 ### 4.3 Acceptance criteria
@@ -181,7 +187,8 @@ not the UI implementation.
 - **AC-B2** With the toggle off, a search for a term that matches only a private bookmark returns nothing;
   with it on, that bookmark appears.
 - **AC-B3** Toggling the reveal does not fetch page 1 twice with the same cursor and does not duplicate rows.
-- **AC-B4** Reload preserves the toggle state (`karakeep-show-private`), default off on a fresh profile.
+- **AC-B4** Reload preserves the toggle state (cookie `user-local-settings.showPrivate`), default off on a
+  fresh profile.
 - **AC-B5** Tagging a bookmark `private` from the card menu removes it from a hidden list without a manual
   refresh, and the count decrements.
 - **AC-B6** The privacy column occupies 16px and does not shift title alignment between private and
