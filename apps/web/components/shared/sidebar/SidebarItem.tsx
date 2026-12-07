@@ -16,6 +16,8 @@ export default function SidebarItem({
   right = null,
   dropHighlight = false,
   matchSubPaths = false,
+  active,
+  onSelect,
   onDrop,
   onDragOver,
   onDragEnter,
@@ -32,6 +34,13 @@ export default function SidebarItem({
   dropHighlight?: boolean;
   /** Also active on the pages under `path`, such as an import's own page. */
   matchSubPaths?: boolean;
+  /** Controlled active state. When set, it wins over pathname detection. */
+  active?: boolean;
+  /**
+   * Select without navigating. Renders a `<button>` instead of a `<Link>`;
+   * the row keeps the same styling and the drop handlers below.
+   */
+  onSelect?: () => void;
   onDrop?: React.DragEventHandler;
   onDragOver?: React.DragEventHandler;
   onDragEnter?: React.DragEventHandler;
@@ -39,8 +48,9 @@ export default function SidebarItem({
 }) {
   const currentPath = usePathname();
   const isActive =
-    path == currentPath ||
-    (matchSubPaths && currentPath.startsWith(`${path}/`));
+    active ??
+    (path == currentPath ||
+      (matchSubPaths && currentPath.startsWith(`${path}/`)));
   return (
     <li
       className={cn(
@@ -57,18 +67,34 @@ export default function SidebarItem({
     >
       <div className="flex min-w-0 flex-1 items-center">
         {collapseButton}
-        <Link
-          href={path}
-          className={cn(
-            "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2",
-            linkClassName,
-          )}
-        >
-          {logo}
-          <span title={name} className="min-w-0 truncate">
-            {name}
-          </span>
-        </Link>
+        {onSelect ? (
+          <button
+            type="button"
+            onClick={onSelect}
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2 text-left",
+              linkClassName,
+            )}
+          >
+            {logo}
+            <span title={name} className="min-w-0 truncate">
+              {name}
+            </span>
+          </button>
+        ) : (
+          <Link
+            href={path}
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2",
+              linkClassName,
+            )}
+          >
+            {logo}
+            <span title={name} className="min-w-0 truncate">
+              {name}
+            </span>
+          </Link>
+        )}
       </div>
       {right}
     </li>

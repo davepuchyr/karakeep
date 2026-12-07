@@ -87,20 +87,36 @@ function useDropTarget(listId: string, listName: string) {
   return { dropHighlight, onDragOver, onDragEnter, onDragLeave, onDrop };
 }
 
+// Fixed rows stay inert in controlled mode: they have no list id to select.
+const noop = () => {
+  // intentionally does nothing
+};
+
+function nodeContainsId(node: ZBookmarkListTreeNode, id: string): boolean {
+  return (
+    node.item.id === id ||
+    node.children.some((l: ZBookmarkListTreeNode) => nodeContainsId(l, id))
+  );
+}
+
 function DroppableListSidebarItem({
   node,
   level,
   open,
   numBookmarks,
-  selectedListId,
-  setSelectedListId,
+  optionsListId,
+  setOptionsListId,
+  active,
+  onSelect,
 }: {
   node: ZBookmarkListTreeNode;
   level: number;
   open: boolean;
   numBookmarks?: number;
-  selectedListId: string | null;
-  setSelectedListId: (id: string | null) => void;
+  optionsListId: string | null;
+  setOptionsListId: (id: string | null) => void;
+  active?: boolean;
+  onSelect?: () => void;
 }) {
   const { t } = useTranslation();
   const canDrop =
@@ -130,13 +146,15 @@ function DroppableListSidebarItem({
       name={node.item.name}
       path={`/dashboard/lists/${node.item.id}`}
       className="group"
+      active={active}
+      onSelect={onSelect}
       right={
         <ListOptions
           onOpenChange={(isOpen) => {
             if (isOpen) {
-              setSelectedListId(node.item.id);
+              setOptionsListId(node.item.id);
             } else {
-              setSelectedListId(null);
+              setOptionsListId(null);
             }
           }}
           list={node.item}
@@ -150,13 +168,13 @@ function DroppableListSidebarItem({
             <MoreHorizontal
               className={cn(
                 "absolute inset-0 m-auto size-4 opacity-0 transition-opacity duration-100 group-hover:opacity-100",
-                selectedListId == node.item.id ? "opacity-100" : "opacity-0",
+                optionsListId == node.item.id ? "opacity-100" : "opacity-0",
               )}
             />
             <span
               className={cn(
                 "px-2.5 text-xs font-light text-muted-foreground opacity-100 transition-opacity duration-100 group-hover:opacity-0",
-                selectedListId == node.item.id || numBookmarks === undefined
+                optionsListId == node.item.id || numBookmarks === undefined
                   ? "opacity-0"
                   : "opacity-100",
               )}
@@ -179,17 +197,42 @@ function DroppableListSidebarItem({
 
 export default function AllLists({
   initialData,
+  selectedListId: selectedListIdProp,
+  onSelectList,
+  isNodeOpen: isNodeOpenProp,
 }: {
   initialData: { lists: ZBookmarkList[] };
+  /** Controlled selection: the list id that should render active. */
+  selectedListId?: string | null;
+  /**
+   * Controlled selection: called instead of navigating. Passing this switches
+   * the tree into controlled mode (no route-derived active/open state).
+   */
+  onSelectList?: (listId: string) => void;
+  /** Override how a node decides whether it is open (ancestors included). */
+  isNodeOpen?: (node: ZBookmarkListTreeNode) => boolean;
 }) {
   const { t } = useTranslation();
   const pathName = usePathname();
+  const isControlled = onSelectList !== undefined;
   const isNodeOpen = useCallback(
-    (node: ZBookmarkListTreeNode) => pathName.includes(node.item.id),
-    [pathName],
+    (node: ZBookmarkListTreeNode) => {
+      if (isNodeOpenProp) {
+        return isNodeOpenProp(node);
+      }
+      if (!isControlled) {
+        return pathName.includes(node.item.id);
+      }
+      // Controlled mode: open the selected row and every ancestor leading to
+      // it, without reading the route.
+      return (
+        selectedListIdProp != null && nodeContainsId(node, selectedListIdProp)
+      );
+    },
+    [isControlled, isNodeOpenProp, pathName, selectedListIdProp],
   );
 
-  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const [optionsListId, setOptionsListId] = useState<string | null>(null);
 
   // Fetch live lists data
   const { data: listsData } = useBookmarkLists(undefined, {
@@ -200,12 +243,16 @@ export default function AllLists({
     initialData.lists,
   );
 
-  // Check if any shared list is currently being viewed
+  // Check if any shared list is currently being viewed. In controlled mode the
+  // route no longer describes this tree's selection, so nothing auto-opens.
   const isViewingSharedList = useMemo(() => {
+    if (isControlled) {
+      return false;
+    }
     return lists.data.some(
       (list) => list.userRole !== "owner" && pathName.includes(list.id),
     );
-  }, [lists.data, pathName]);
+  }, [isControlled, lists.data, pathName]);
 
   // Check if there are any shared lists
   const hasSharedLists = useMemo(() => {
@@ -220,6 +267,11 @@ export default function AllLists({
       setSharedListsOpen(true);
     }
   }, [isViewingSharedList, sharedListsOpen]);
+
+  // The fixed rows (all lists / favourites / shared group) have no list id to
+  // drive a controlled tree, so in controlled mode they render as inert rows:
+  // they must not navigate the main route.
+  const fixedRowNav = isControlled ? { active: false, onSelect: noop } : {};
 
   return (
     <ul className="sidebar-scrollbar max-h-full gap-y-2 overflow-auto text-sm">
@@ -243,6 +295,7 @@ export default function AllLists({
         path={`/dashboard/lists`}
         linkClassName="py-0.5 px-1"
         right={<InvitationNotificationBadge />}
+        {...fixedRowNav}
       />
       <SidebarItem
         collapseButton={<span className="size-4" />}
@@ -250,6 +303,7 @@ export default function AllLists({
         name={t("lists.favourites")}
         path={`/dashboard/favourites`}
         linkClassName="py-0.5 px-1"
+        {...fixedRowNav}
       />
 
       {/* Owned Lists */}
@@ -264,8 +318,14 @@ export default function AllLists({
             level={level}
             open={open}
             numBookmarks={numBookmarks}
-            selectedListId={selectedListId}
-            setSelectedListId={setSelectedListId}
+            optionsListId={optionsListId}
+            setOptionsListId={setOptionsListId}
+            active={
+              isControlled ? selectedListIdProp === node.item.id : undefined
+            }
+            onSelect={
+              isControlled ? () => onSelectList?.(node.item.id) : undefined
+            }
           />
         )}
       />
@@ -287,6 +347,7 @@ export default function AllLists({
             name={t("lists.shared_lists")}
             path="#"
             linkClassName="py-0.5 px-1"
+            {...fixedRowNav}
           />
           <CollapsibleContent>
             <CollapsibleBookmarkLists
@@ -301,8 +362,18 @@ export default function AllLists({
                   level={level}
                   open={open}
                   numBookmarks={numBookmarks}
-                  selectedListId={selectedListId}
-                  setSelectedListId={setSelectedListId}
+                  optionsListId={optionsListId}
+                  setOptionsListId={setOptionsListId}
+                  active={
+                    isControlled
+                      ? selectedListIdProp === node.item.id
+                      : undefined
+                  }
+                  onSelect={
+                    isControlled
+                      ? () => onSelectList?.(node.item.id)
+                      : undefined
+                  }
                 />
               )}
             />
