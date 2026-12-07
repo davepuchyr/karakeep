@@ -1,0 +1,277 @@
+# Karakeep UI fork — requirements (v1)
+
+Status: draft for review · Base: fork of `karakeep` at `7e5d87b0` (0.36.0) · Deployed target: host `thin`
+Scope: `apps/web` only. No drizzle migration, no companion app, no userscript, no change to the v1 REST API.
+Governing decisions: `docs/customization/adr/0001`–`0004`.
+
+---
+
+## 0. Premise correction (read before the four sections)
+
+The original brief asked for a specification of four things as if the UI were greenfield. It is not. Verified
+against the tree, the following already ship and **must not be re-specified or rebuilt**:
+
+| Brief asked to specify | Already implemented |
+|---|---|
+| bookmark cards as drag sources | `components/dashboard/bookmarks/BookmarkLayoutAdaptingCard.tsx:277` sets `dataTransfer` MIME `application/x-karakeep-bookmark` (`lib/bookmark-drag.ts`) |
+| list rows as drop targets | `components/dashboard/sidebar/AllLists.tsx:64` — `useDropTarget` → `addToList` (**add**, not move) |
+| tree expand/collapse + persistence | `components/dashboard/lists/CollapsibleBookmarkLists.tsx` — Radix `Collapsible`, localStorage key `karakeep-open-lists`, hydration-safe, fold prunes stored descendants |
+| nested tree model | `bookmarkLists.parentId` self-FK (`packages/db/schema.ts:578`), `ZBookmarkListTreeNode` (`shared/utils/listUtils`) |
+| move = add target, remove source | `components/dashboard/bookmarks/useMoveBookmarkWithUndo.ts` — add-then-remove with `wasInTarget` compensation and an undo toast |
+| multi-select | zustand `lib/bulkActions.ts` (`toggleBookmark`, `selectAll`, `visibleBookmarks`, `listContext`); no range/shift select |
+| list (row) rendering | `components/dashboard/ViewOptions.tsx` → `LayoutList` / `LayoutGrid` via `useBookmarkLayout` |
+| tag attach/detach | `packages/api/routes/bookmarks.ts:395–425` (`DELETE` carries a JSON body) |
+| server-side privacy filtering | `packages/shared/searchQueryParser.ts:238` — `-tag:private` → `{type:"tagName", inverse:true}`; list queries use cursor pagination (`zCursorV2`) |
+
+Consequence: the privacy filter needs **no server change**, and move semantics need **no new logic** —
+only the wiring of existing drag to the existing hook. This document specifies the delta.
+
+## 1. Users and jobs
+
+Single-user instance (423 bookmarks, 27 lists, one folder tree) on a private host.
+
+- **J1 File a bookmark**: open a list, drag a card onto another list without losing my place in the source.
+- **J2 Compare and move**: see two lists side by side and move items between them.
+- **J3 Hide sensitive items**: mark bookmarks private so they disappear from list counts, search and pagination.
+- **J4 Stay current**: take upstream releases without re-doing the fork's UI work by hand.
+
+## 2. Scope
+
+**Must**: dual-pane "Shuffler" layout with two independent trees and two independent lists; privacy tag +
+reveal toggle filtered server-side; move-on-drop with per-item result reporting; a fork that rebases onto
+upstream releases.
+
+**Should**: undo affordance on move; keyboard focus ownership so two grids do not fight; range-free
+multi-select preserved in the left pane.
+
+**Could**: shared/independent fold state per pane; per-pane scroll restoration; range (shift) selection.
+
+**Won't (v1)**: bulk multi-select in pane B (ADR-0002); smart-list writes; server batch move endpoint; URL
+state for panes (ADR-0001); mobile dual-pane.
+
+---
+
+## 3. Feature A — dual-pane "Shuffler" layout
+
+### 3.1 Geometry
+
+```
+┌────────────┬──────────────────┬──────────────────┬────────────┐
+│  Sidebar A │      List A      │      List B      │  Sidebar B │
+│  tree A    │  own scroll      │  own scroll      │  tree B    │
+│  w-60/72   │  basis-1/2       │  basis-1/2       │  w-60/72   │
+└────────────┴──────────────────┴──────────────────┴────────────┘
+```
+
+- Sidebars keep the existing widths: `w-60` (`240px`), `xl:w-72` (`288px`) — `Sidebar.tsx:21`.
+- Lists split the remaining inline space **50/50**, each with its own scroll container.
+- Enabled only at `≥ xl` (1280px). At 1280 the lists are ~352px each; at 1440 ~470px. Below `xl` the
+  Shuffler control is not rendered.
+- `@modal` preview keeps overlaying the whole route; it is not a pane.
+
+### 3.2 State model (ADR-0001)
+
+Client-only zustand store `apps/web/lib/store/usePanesStore.ts`:
+
+```ts
+interface PanesState {
+  isDual: boolean;
+  secondaryListId: string | null;
+  toggleDual: () => void;            // enabling copies the current list into B
+  setSecondaryListId: (id: string | null) => void;
+}
+```
+
+No URL parameters. Reload returns to single pane. The **left** pane's selection remains the route
+(`/dashboard/lists/[listId]`) — it is the SSR surface and the only deep-linkable one.
+
+### 3.3 Component reuse and the controlled-selection extension
+
+`SidebarItem` hardcodes `<Link href>` and active state from `usePathname()`; `AllLists` derives
+`isNodeOpen` and `isViewingSharedList` from `pathName.includes(id)`. Both gain an **optional controlled
+mode**; the default path preserves today's behaviour exactly:
+
+- `SidebarItem`: optional `active?: boolean` and `onSelect?: () => void`. When `onSelect` is present the row
+  renders a `<button>` instead of a `<Link>` and `active` wins over pathname.
+- `AllLists`: optional `selectedListId`, `onSelectList`, `isNodeOpen` overrides. Tree B supplies all three.
+- Both sidebars render the same `<AllLists>`; tree B is `<AllLists mode="controlled">`.
+- Fold state stays **shared** through the existing `karakeep-open-lists` key (clone semantics). Live
+  cross-pane sync is not required; divergence until reload is accepted.
+
+### 3.4 Pane B rendering
+
+Pane B is client-rendered, which your state choice makes consistent: `UpdatableBookmarksGrid` is already a
+client component with `useInfiniteQuery(api.bookmarks.getBookmarks.infiniteQueryOptions({useCursorV2:true}))`
+and accepts an empty seed.
+
+```tsx
+<BookmarkListContextProvider list={node.item}>
+  <UpdatableBookmarksGrid
+    query={{ listId: node.item.id }}
+    bookmarks={{ bookmarks: [], nextCursor: null }}
+    ownsBulkState={false}
+  />
+</BookmarkListContextProvider>
+```
+
+`node.item` comes from the tree's `useBookmarkLists()` cache — no extra request. Pane A continues to use the
+existing server component `<Bookmarks>`.
+
+### 3.5 Collision register (all verified)
+
+| # | Collision | Fix |
+|---|---|---|
+| 1 | `SidebarItem` hardcodes `<Link>`; clone would navigate | controlled mode (`onSelect`) |
+| 2 | `AllLists` derives active/open from pathname | `isNodeOpen` / `selectedListId` props |
+| 3 | `useBulkActionsStore` singleton; each grid clears it on unmount | `ownsBulkState` gate; pane B never calls `setListContext` / `setVisibleBookmarks` |
+| 4 | `CollapsibleBookmarkLists` module-level storage key | accepted: shared fold state |
+| 5 | `useBookmarkKeyboardNavigation` binds `useHotkeys` + a window capture listener per grid | `enabled` gate driven by active pane |
+| 6 | one `BookmarkListContextProvider` per route | one provider per pane |
+| 7 | `useNewItemTargetStore` / `useInBookmarkGridStore` assume one grid | pane B never registers; new items target pane A only |
+
+### 3.6 Acceptance criteria
+
+- **AC-A1** With dual mode on, both panes show different lists; changing tree A changes only pane A.
+- **AC-A2** Reload returns to single pane with the left list intact (no URL params present).
+- **AC-A3** Enabling dual mode when list `L` is open shows `L` in pane B (mirror-on-enable).
+- **AC-A4** With pane B focused, `j`/`k`/arrow keys move focus only in pane B; pane A's focused card is
+  unchanged. Reverse holds for pane A.
+- **AC-A5** Selecting cards in pane A then deleting deletes exactly those cards, regardless of pane B's
+  contents (no cross-pane contamination in `selectedBookmarkIds`).
+- **AC-A6** Pane B renders no selection checkboxes and issues no bulk mutation in devtools.
+- **AC-A7** Pane B lists page in independently: scrolling to the end fetches the next cursor page.
+- **AC-A8** At `< 1280px` viewport width no Shuffler control is rendered; single-pane layout is unchanged.
+- **AC-A9** Single-pane behaviour is byte-for-byte unchanged: tree rows still navigate, still highlight from
+  the route, and still fold with persistence.
+- **AC-A10** Both trees show identical fold state after reload (shared key), even if folded differently
+  in-session.
+
+---
+
+## 4. Feature B — privacy column and reveal toggle
+
+### 4.1 Contract (ADR-0003)
+
+Privacy is a **tag** named `private` — no database column, no migration. Filtering is a **server-side search
+string**, not a column predicate and not a post-fetch filter:
+
+- Hidden (default): `query.searchQuery = "-tag:private"`.
+- Revealed: the qualifier is dropped.
+
+Rationale: list queries page by **cursor** (`zCursorV2`). Client-side filtering would desynchronise page
+boundaries, `numBookmarks` counts in the tree, and search results. The existing parser already produces
+`{type:"tagName", tagName:"private", inverse:true}` for `-tag:private`, so this needs no server change.
+
+Attach/detach uses the existing tRPC path inside the app (`bookmarks.updateTags`) — the v1 REST endpoints
+(`POST`/`DELETE /api/v1/bookmarks/{id}/tags`) remain the external-API surface and the verification handle,
+not the UI implementation.
+
+### 4.2 UI
+
+- A **privacy column** in list/compact layout: `16px` indicator column, left of the title, rendering a lock
+  glyph for tagged items and nothing otherwise. Cards in grid layout get a corner badge instead.
+- A **reveal toggle** in the list header (`ListHeader`), persisted in `localStorage` under
+  `karakeep-show-private`, **default off**.
+- Toggling re-issues the list query; it does not filter in memory.
+
+### 4.3 Acceptance criteria
+
+- **AC-B1** With the toggle off, a bookmark tagged `private` is absent from the list, and the tree's count
+  for that list excludes it.
+- **AC-B2** With the toggle off, a search for a term that matches only a private bookmark returns nothing;
+  with it on, that bookmark appears.
+- **AC-B3** Toggling the reveal does not fetch page 1 twice with the same cursor and does not duplicate rows.
+- **AC-B4** Reload preserves the toggle state (`karakeep-show-private`), default off on a fresh profile.
+- **AC-B5** Tagging a bookmark `private` from the card menu removes it from a hidden list without a manual
+  refresh, and the count decrements.
+- **AC-B6** The privacy column occupies 16px and does not shift title alignment between private and
+  non-private rows.
+
+---
+
+## 5. Feature C — drag and move conflict matrix
+
+Move = add to target, then remove from source (`lists.addToList` → `lists.removeFromList`), reusing
+`useMoveBookmarkWithUndo`. Order is load-bearing: **add first**, so a mid-flight failure leaves the item in
+both lists rather than neither.
+
+| Situation | Behaviour | User-visible feedback |
+|---|---|---|
+| Drop onto the list already containing the item | idempotent no-op | no toast, no spinner |
+| Drop onto the list currently shown in the same pane (self-drop) | no-op | nothing; drag indicator shows before drop is rejected |
+| Multi-select drag, partial failures | **per-item results**, never all-or-nothing | one aggregated toast: `Moved n of m — k failed`, plus per-item retry in the toast; failed items stay selected |
+| Multi-select drag, mixed outcomes | successes report individually; failures retained | as above |
+| Drop onto a collapsed folder row | **accepted without expanding** | row highlights during hover; no layout change mid-drag |
+| Drop onto a **smart list** (`type:"smart"`) | rejected before any mutation | inline "Smart lists are query-backed and can't receive bookmarks" |
+| Drop onto a list shared as **viewer** | server rejects (`ensureListAtLeastEditor`) | per-item error surfaced as `You need editor access to <list>` |
+| Add succeeds, remove fails | item ends in **both** lists | toast: `Moved to <target> (still in <source>)` with a retry-remove action |
+| Add fails | item stays only in source | `Couldn't move to <target>`; item remains selected |
+
+### Acceptance criteria
+
+- **AC-C1** Dragging one card onto a different list performs exactly two mutations, add then remove, in that
+  order (devtools).
+- **AC-C2** Simulating an add failure leaves the card in the source list only.
+- **AC-C3** Simulating a remove failure leaves the card in both lists and shows the retry-remove action;
+  the action completes the move.
+- **AC-C4** Dropping onto a smart list produces zero network mutations.
+- **AC-C5** A 3-item drag where item 2 fails reports `2 of 3` and keeps item 2 selected.
+- **AC-C6** Hovering a collapsed folder highlights it and does not expand it; the drop lands in that list.
+
+---
+
+## 6. Feature D — fork base, rebase and release policy
+
+### 6.1 Base
+
+Fork sits on **0.36.0** (`7e5d87b0`); `thin` currently runs 0.35.0. The first fork deploy **is** the
+0.35 → 0.36 upgrade, gated on (ADR-0004):
+
+1. `sqlite3 /home/karakeep/data/db.db ".backup /home/karakeep/data/db-<date>.bak"` while the service is stopped.
+2. Restore rehearsal into a scratch copy; confirm 423 bookmarks and 27 lists.
+3. Deploy fork image; verify counts and one list render.
+4. Rollback = previous image + the `.bak` file.
+
+### 6.2 Branch and commit layout
+
+- `upstream` remote → `karakeep-app/karakeep`; `origin` → `https://github.com/davepuchyr/karakeep.git`.
+- `main` tracks upstream `main` exactly, untouched.
+- Fork work on `fork/<feature>` branches, **one commit per coherent feature** (not squashed patch series) so
+  `git rebase upstream/main` preserves intent and conflict resolution stays local.
+- Interacting commits (e.g. controlled selection + panes shell) stay separate; the build graph encodes order.
+- Integration: an `integration` branch periodically rebased onto `upstream/main` with all fork branches
+  merged; images are cut from it, never from a feature branch.
+
+### 6.3 Image tagging and verification gate
+
+- Tag format `v<upstream>-kf<rev>`, e.g. `v0.36.0-kf1`. `rev` increments per shipped fork build.
+- Build via the repo's existing container config; the compose file on `thin` pins `image:` to that tag.
+- Deploy path: `systemctl restart karakeep` (the unit wraps `podman-compose`) — never `podman stop` directly.
+- **A tag may only be pushed** when: `pnpm typecheck`, `pnpm lint`, `pnpm format`, `pnpm -r test` pass; the
+  integration branch is rebased on the latest upstream tag; a smoke check confirms login, one list, one
+  drag-move and one privacy toggle against a restored db copy.
+
+### 6.4 Acceptance criteria
+
+- **AC-D1** `git remote -v` shows both `origin` and `upstream`.
+- **AC-D2** `git rebase upstream/main` on each fork branch applies cleanly, or fails only in the files the
+  branch owns.
+- **AC-D3** The image tag encodes both upstream version and fork revision.
+- **AC-D4** A deploy is preceded by a dated `.bak` and a successful restore rehearsal.
+- **AC-D5** Upgrading upstream requires touching only `apps/web` fork files plus the rebase.
+
+---
+
+## 7. Assumptions taken without asking (cheap to reverse)
+
+1. Reveal toggle defaults to **off** and persists in `localStorage` (`karakeep-show-private`).
+2. Fold state is **shared** between the two trees (existing key), not per-pane.
+3. Shuffler is rendered only at `≥ 1280px`; mobile (`MobileSidebar`) is untouched.
+4. Enabling dual mode **mirrors the current list** into pane B rather than leaving it empty.
+5. Single-bookmark actions (open, tag, archive, drag) work in pane B; only bulk multi-select is excluded.
+
+## 8. Not verifiable from this host
+
+`ssh thin:22` refuses connections, so the deployment facts (systemd unit, `db.db`, 423/27 counts, read-only
+API key) were taken from the brief. Confirm at deploy time; the compose-wraps-systemd delivery path was
+confirmed by the operator.
