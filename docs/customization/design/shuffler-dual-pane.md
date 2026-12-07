@@ -34,7 +34,7 @@ Measurement basis (all numbers below derive from these five facts, each verified
 |---|---|
 | AC-1 — eight sections, each with numbers or a component path | §1–§8, one per required section, in the card's order |
 | AC-2 — widths at 1280 / 1440 / 1920, summing to the viewport | §1.2 (table, verified arithmetic) and §1.1 (box model) |
-| AC-3 — every primitive maps to a token or `components/ui/*`; new ones called out | §9.1 (map), §9.2 (**NEW** list), §9.3 (measured contrast) |
+| AC-3 — every primitive maps to a token or `apps/web/components/ui/*`; new ones called out | §9.1 (map), §9.2 (**NEW** list), §9.3 (measured contrast) |
 | AC-4 — no replacement of `Sidebar`, `SidebarItem`, `UpdatableBookmarksGrid`, `BookmarksGrid`, `BookmarkLayoutAdaptingCard` | §11 (every change is an added prop, child or sibling) and §12 (the one shared interface) |
 | AC-5 — deliberate divergence listed | §10 (11-row table) |
 
@@ -132,9 +132,12 @@ still holds; this is a branch on `isDual`, not a rewrite of the column logic.
 
 ## 2. Shuffler control
 
-**Position.** The last row of the global nav list, i.e. directly under *Archive* (`app/dashboard/layout.tsx:88–91`)
-and above *Wrapped* when that conditional row is present (`app/dashboard/layout.tsx:93–103`). It must not appear
-in the nav built for `MobileSidebar` (`app/dashboard/layout.tsx:104–111`).
+**Position.** Directly under *Archive*: between the entry whose `path` is `"/dashboard/archive"`
+(`apps/web/app/dashboard/layout.tsx:87–91`) and the optional *Wrapped* entry (`apps/web/app/dashboard/layout.tsx:93–101`, present
+only when `hasWrapped.data` is truthy). The row's position does **not** depend on whether Wrapped exists — it is
+anchored to the Archive entry, not to the end of the list. It must not appear in the array built for
+`MobileSidebar` (`apps/web/app/dashboard/layout.tsx:104–111`), which is a separate `items(t)` derivation passed to
+`<MobileSidebar>` and never reaches this slot.
 
 **Shape.** A `SidebarItem`-shaped row, not a new row style: 36px tall (`px-3 py-2` + `text-sm` line height, the
 existing nav rhythm), 8px `space-y-2` gap above and below (`Sidebar.tsx:23`), inside the same `<ul>`.
@@ -150,12 +153,27 @@ is owned by the selection card `t_285295f5`, not by the shell card; §11 carries
 | Property | Value |
 |---|---|
 | Component | `apps/web/components/shared/sidebar/SidebarItem.tsx`, rendered with `onSelect` + `active` after the §3.3 extension (at this base: `<Link>` only, `:60–71`) |
-| Icon | lucide `Columns2`, size 18, matching the `size={18}` of the other nav icons (`app/dashboard/layout.tsx:65–90`) |
+| Icon | lucide `Columns2`, size 18, matching the `size={18}` of the other nav icons (`apps/web/app/dashboard/layout.tsx:65–90`) |
 | Label | "Shuffler" (`shuffler.toggle`) |
 | Render | `<li>` carries `rounded-lg` (`SidebarItem.tsx:47`); `px-3 py-2` sits on the inner `<Link>` (`:63`). Both are on the row, so its height is `py-2` 8 + 8 + the `text-sm` line box = 36px. The controlled branch swaps only that inner `<Link>` for `<button type="button">`, same classes |
-| Slot | `Sidebar` gains an optional `navTrailing?: React.ReactNode` rendered as the last `<li>` of the first `<ul>` (`Sidebar.tsx:23–32`); default `undefined` = today |
-| Client boundary | new file `apps/web/components/dashboard/panes/ShufflerToggle.tsx` (client), passed in from `app/dashboard/layout.tsx` — see §12 |
+| Slot | `Sidebar` gains an optional `navInsertAfter?: { path: string; item: React.ReactNode }`, rendered immediately after the entry whose `path` matches, as a sibling `<li>` inside the same `<ul>` (`Sidebar.tsx:23–32`). Omitted = today's markup, byte-for-byte |
+| Client boundary | new file `apps/web/components/dashboard/panes/ShufflerToggle.tsx` (client), passed in from `apps/web/app/dashboard/layout.tsx` — see §12 |
 | Hidden below `xl` | `<li className="hidden xl:block">` |
+
+**How the slot renders — the only change to `Sidebar.tsx`.** The nav map (`Sidebar.tsx:24–31`) wraps each row in a keyed fragment and emits the slot node when the entry's path matches:
+
+```tsx
+{items(t).map((item) => (
+  <Fragment key={item.name}>
+    <SidebarItem logo={item.icon} name={item.name} path={item.path} />
+    {navInsertAfter?.path === item.path ? navInsertAfter.item : null}
+  </Fragment>
+))}
+```
+
+`item.path === "/dashboard/archive"` for exactly one entry (`apps/web/app/dashboard/layout.tsx:87–91`), so the row is emitted once, after Archive and before Wrapped; when `hasWrapped.data` is falsy, Archive is simply the last entry and the row still follows it. No entry matching the path renders nothing, which is the safe default. The slot node (`<ShufflerToggle />`) renders the `<li>` itself, so `space-y-2` (`> :not([hidden]) ~ :not([hidden])`, `Sidebar.tsx:23`) gives it the normal 8px gap above and below with no extra markup. `Fragment` is the only added import.
+
+Anchor-on-path vs. trailing slot, in one sentence: a "last `<li>`" slot renders **after Wrapped** whenever `hasWrapped.data` is truthy, because `items(t)` already contains the Wrapped entry (`apps/web/app/dashboard/layout.tsx:93–101`) before `Sidebar` maps it — that would put the control in the wrong place for most users, so the slot is anchored to the Archive path instead. Splicing the entry into `items(t)` in `layout.tsx` is not enough either: the map at `Sidebar.tsx:24–31` forwards only `logo`/`name`/`path` to `SidebarItem`, so a callback carried on the item object would be dropped before the row renders — hence a slot that supplies the finished node.
 
 **States.**
 
@@ -189,6 +207,10 @@ that amount — listed in §10.
 
 **Screenshot check.** 1280 and 1440, light and dark: row sits directly under *Archive*, the leading bar appears
 only when the dual layout is on; at 1024–1279 no row is rendered and the nav's other rows are at unchanged `y`.
+Take **both** nav variants — (a) `hasWrapped.data` truthy: order is … Archive → **Shuffler** → Wrapped → separator;
+(b) Wrapped hidden (force `hasWrapped.data` falsy, e.g. a Wrapped year with no data): order is … Archive →
+**Shuffler** → separator. The row's `y` must not move between the two variants, and Wrapped must never appear
+above it.
 
 ---
 
@@ -217,7 +239,7 @@ rectangle around both panes is the boundary; the hairline inside is a seam, one 
 `panel` is 1.13:1 light / 1.15:1 dark — deliberately below the 3:1 non-text threshold, because the divider
 carries no information the layout does not already carry).
 
-**Do not** use `Separator` (`components/ui/separator.tsx`) for this: it is `bg-border h-full w-[1px]` and would
+**Do not** use `Separator` (`apps/web/components/ui/separator.tsx`) for this: it is `bg-border h-full w-[1px]` and would
 add a third flex child, breaking the exact 50/50 `basis-1/2` split by 1px.
 
 **Screenshot check.** 1440 dual, light and dark: divider reaches the rounded top and bottom corners; zoom the
@@ -478,19 +500,19 @@ overflowing and B not.
 | Visual | Primitive | Source |
 |---|---|---|
 | Panel background of both panes | `bg-panel` | `main`, `SidebarLayout.tsx:29`; token `panel`, `tooling/tailwind/base.ts:26` |
-| Pane divider | `border-e border-border` | `border` token, `base.ts:21` / `globals.css:33` |
+| Pane divider | `border-e border-border` | `border` token, `tooling/tailwind/base.ts:21` / `tooling/tailwind/globals.css:33` |
 | Pane frame + radius | `sm:rounded-xl sm:border` | `SidebarLayout.tsx:29`, unchanged |
-| Active-pane ring | `ring-1 ring-inset ring-muted-foreground/70` | ring utility already used app-wide; tokens `base.ts:23`, `globals.css:25` |
+| Active-pane ring | `ring-1 ring-inset ring-muted-foreground/70` | ring utility already used app-wide; tokens `tooling/tailwind/base.ts:23`, `tooling/tailwind/globals.css:25` |
 | Shuffler row | `SidebarItem` + `bg-accent/50 text-foreground` | `SidebarItem.tsx:47–48` (the class string; `active` prop arrives with §3.3) |
 | Pane scrollbars | `.sidebar-scrollbar` | `tooling/tailwind/globals.css:84–117` |
 | Pane gutter | `[scrollbar-gutter:stable_both-edges]` | Tailwind arbitrary property, no new CSS |
-| Reveal toggle | `Toggle` + `Tooltip` | `components/ui/toggle.tsx`, `components/ui/tooltip.tsx` |
+| Reveal toggle | `Toggle` + `Tooltip` | `apps/web/components/ui/toggle.tsx`, `apps/web/components/ui/tooltip.tsx` |
 | Reveal on state | `bg-primary text-primary-foreground` | `primary` tokens; same language as `SelectionCheckbox`, `icons.tsx:22–27` |
 | Lock glyph | lucide `Lock` + `text-muted-foreground` | `muted-foreground`, `globals.css:25` |
 | Grid corner badge surface | `border bg-background/90 shadow-sm backdrop-blur-sm` | `TOOLBAR_TILE_CLASS`, `BookmarkLayoutAdaptingCard.tsx:335` |
-| Empty pane B | `Empty`, `EmptyHeader`, `EmptyMedia variant="icon"`, `EmptyTitle`, `EmptyDescription` | `components/ui/empty.tsx` |
-| Mirror marker | `Badge variant="outline"` | `components/ui/badge.tsx` |
-| Section separators in the sidebar | `Separator` | `components/ui/separator.tsx`, unchanged |
+| Empty pane B | `Empty`, `EmptyHeader`, `EmptyMedia variant="icon"`, `EmptyTitle`, `EmptyDescription` | `apps/web/components/ui/empty.tsx` |
+| Mirror marker | `Badge variant="outline"` | `apps/web/components/ui/badge.tsx` |
+| Section separators in the sidebar | `Separator` | `apps/web/components/ui/separator.tsx`, unchanged |
 
 ### 9.2 Primitives that are **NEW**
 
@@ -534,8 +556,8 @@ Every row is a deliberate divergence; anything not listed here must look exactly
 |---|---|---|---|---|
 | 1 | `main`'s inner wrapper | `container p-4`, one column, `main` scrolls | dual: pane row, `p-4` per pane, `main` is `sm:overflow-hidden` | two independent scroll roots (§8) |
 | 2 | Content inset | 16px (`p-4` beats `container`'s 32px) | 16px + 6px reserved gutter | unchanged inset, plus the pane gutter (§8) |
-| 3 | Global nav | Home, Search, Tags, Highlights, Archive, Wrapped | + one 36px *Shuffler* row after Archive, xl-only | the control (§2) |
-| 4 | Nav height below the list | Separator, `AllLists`, version, flush after Archive/Wrapped | same, pushed down 44px at ≥1280 | side effect of row 3; nothing shifts below 1280 |
+| 3 | Global nav | Home, Search, Tags, Highlights, Archive, Wrapped | + one 36px *Shuffler* row **between Archive and Wrapped** (after Archive when Wrapped is absent), xl-only | the control (§2) |
+| 4 | Nav height below the list | Separator, `AllLists`, version — after the last nav entry (Wrapped when present, otherwise Archive) | same sections, unmoved, but pushed down 44px at ≥1280 by row 3 | side effect of row 3; nothing shifts below 1280 |
 | 5 | Panel interior | one surface, no seams | one surface + 1px full-height hairline | two panes, one frame (§3) |
 | 6 | List/compact rows | title flush to the text column / after the type icon | title shifted 22px (list) / **24px** (compact) right for **all** rows (`60px − 36px`, §6.3) | reserved privacy column, constant `x` (§6) |
 | 7 | Grid/masonry cards | nothing in the top-left corner except the hover-only owner avatar | persistent lock badge; owner avatar moves to `left-8` on private rows of shared lists | grid has no title rail (§6.4) |
@@ -569,10 +591,11 @@ Nothing here replaces `Sidebar`, `SidebarItem`, `UpdatableBookmarksGrid`, `Bookm
 | File | Change | Owner card |
 |---|---|---|
 | `apps/web/components/shared/sidebar/SidebarLayout.tsx` | dual branch in `main` + pane row; `sm:overflow-hidden` | shell |
-| `apps/web/components/shared/sidebar/Sidebar.tsx` | optional `navTrailing` slot as last `<li>` of the first `<ul>` | shell |
+| `apps/web/components/shared/sidebar/Sidebar.tsx` | optional `navInsertAfter?: { path: string; item: React.ReactNode }` — a slot emitted as a sibling `<li>` immediately after the entry whose `path` matches (Archive), so the Shuffler row lands above Wrapped; omitted = today's markup | shell |
 | `apps/web/components/shared/sidebar/SidebarItem.tsx` | `onSelect?: () => void` + `active?: boolean` + `<button type="button">` branch; default `Link`/pathname path unchanged (requirements §3.3). **The Shuffler row is unbuildable without it** | selection — `t_285295f5` (already landed on `karakeep/shuffler-selection` @ `4c68755b`) |
-| `apps/web/components/dashboard/panes/ShufflerToggle.tsx` | **new** client component (the nav is a server component) | shell — **not in its current file list**, add it |
-| `apps/web/components/dashboard/bookmarks/BookmarksGrid.tsx` | dual-mode column clamp; `ownsBulkState` gate | shell |
+| `apps/web/components/dashboard/panes/ShufflerToggle.tsx` | **new** client component (the nav is a server component). Renders the slot node: `<li className="hidden xl:block">` + the controlled `SidebarItem` (`onSelect={toggleDual}` / `active={isDual}`, §2). Passed to `Sidebar` as `navInsertAfter={{ path: "/dashboard/archive", item: <ShufflerToggle /> }}` | shell — **not in its current file list**, add it |
+| `apps/web/components/dashboard/bookmarks/UpdatableBookmarksGrid.tsx` | add `ownsBulkState?: boolean` (default `true`) to the props at `:21–30` and forward it to `<BookmarksGrid>` at `:79`; without it the `ownsBulkState={false}` in §12 / requirements §3.4 has nowhere to land. Note: `itemsPerPage` is declared in the type (`:29`) but never destructured or forwarded — pre-existing, leave it alone | shell |
+| `apps/web/components/dashboard/bookmarks/BookmarksGrid.tsx` | dual-mode column clamp; honour `ownsBulkState={false}` (no checkboxes, no bulk bar) | shell |
 | `apps/web/components/dashboard/bookmarks/SecondaryBookmarksPane.tsx` | new: `ListHeader` + grid, mirror badge | shell |
 | `apps/web/components/dashboard/lists/ListHeader.tsx` | reveal toggle; `trailing?: React.ReactNode` | privacy |
 | `apps/web/components/dashboard/bookmarks/BookmarkLayoutAdaptingCard.tsx` | privacy column + corner badge | privacy |
