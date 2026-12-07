@@ -130,20 +130,28 @@ still holds; this is a branch on `isDual`, not a rewrite of the column logic.
 ## 2. Shuffler control
 
 **Position.** The last row of the global nav list, i.e. directly under *Archive* (`app/dashboard/layout.tsx:88–91`)
-and above *Wrapped* when that conditional row is present (`layout.tsx:93–103`). It must not appear in the nav
-built for `MobileSidebar` (`layout.tsx:104–111`).
+and above *Wrapped* when that conditional row is present (`app/dashboard/layout.tsx:93–103`). It must not appear
+in the nav built for `MobileSidebar` (`app/dashboard/layout.tsx:104–111`).
 
 **Shape.** A `SidebarItem`-shaped row, not a new row style: 36px tall (`px-3 py-2` + `text-sm` line height, the
 existing nav rhythm), 8px `space-y-2` gap above and below (`Sidebar.tsx:23`), inside the same `<ul>`.
 
+**Dependency — `SidebarItem` is Link-only at this base.** At `fd751fe1` the component has exactly one markup
+branch, `<Link href={path}>` (`SidebarItem.tsx:60–71`), and derives its highlight from the route
+(`isActive = path == currentPath || …`, `:41–43`; the classes are applied at `:47–48`). It accepts no
+`onSelect`, no `active` and has no `<button>` branch, so a nav row that toggles panes *without navigating*
+cannot be built against today's API. The controlled mode it needs is requirement §3.3's planned extension and
+is owned by the selection card `t_285295f5`, not by the shell card; §11 carries the file. Read the row below as
+"a `SidebarItem` once that extension has landed".
+
 | Property | Value |
 |---|---|
-| Component | `apps/web/components/shared/sidebar/SidebarItem.tsx` in button mode (`onSelect` provided → renders `<button>`, `SidebarItem.tsx:60–72`) |
-| Icon | lucide `Columns2`, size 18, matching the `size={18}` of the other nav icons (`layout.tsx:65–90`) |
+| Component | `apps/web/components/shared/sidebar/SidebarItem.tsx`, rendered with `onSelect` + `active` after the §3.3 extension (at this base: `<Link>` only, `:60–71`) |
+| Icon | lucide `Columns2`, size 18, matching the `size={18}` of the other nav icons (`app/dashboard/layout.tsx:65–90`) |
 | Label | "Shuffler" (`shuffler.toggle`) |
-| Render | `<li>` wrapper + `rounded-lg px-3 py-2` — inherited, no new row classes |
+| Render | `<li>` + `rounded-lg px-3 py-2` — inherited (`SidebarItem.tsx:45–57`, classes at `:47–48`); the controlled branch swaps only the inner `<Link>` for `<button type="button">`, same classes |
 | Slot | `Sidebar` gains an optional `navTrailing?: React.ReactNode` rendered as the last `<li>` of the first `<ul>` (`Sidebar.tsx:23–32`); default `undefined` = today |
-| Client boundary | new file `apps/web/components/dashboard/panes/ShufflerToggle.tsx` (client), passed in from `layout.tsx` — see §12 |
+| Client boundary | new file `apps/web/components/dashboard/panes/ShufflerToggle.tsx` (client), passed in from `app/dashboard/layout.tsx` — see §12 |
 | Hidden below `xl` | `<li className="hidden xl:block">` |
 
 **States.**
@@ -152,11 +160,11 @@ existing nav rhythm), 8px `space-y-2` gap above and below (`Sidebar.tsx:23`), in
 |---|---|---|
 | Default | `text-muted-foreground`, transparent background (`SidebarItem.tsx:47–48`) | 6.28:1 light / 8.36:1 dark on white / near-black nav background |
 | Hover | `hover:bg-accent` (inherited) | — |
-| Pressed (`aria-pressed="true"`) | `bg-accent/50 text-foreground` (inherited `isActive` styling) **plus** a 2px leading bar | see below |
+| Pressed (`aria-pressed="true"`) | `bg-accent/50 text-foreground` (the `isActive` class at `SidebarItem.tsx:48`, here driven by the new `active` prop) **plus** a 2px leading bar | see below |
 
-The inherited active styling alone is not enough: `bg-accent/50` is *lighter* than `hover:bg-accent`, so a
-pressed-and-hovered row looks like any other hovered row, and in light mode `accent` and `background` differ by
-1.09:1. So the pressed state adds a leading bar:
+The active class alone is not enough: `bg-accent/50` is *lighter* than `hover:bg-accent`, so a pressed-and-hovered
+row looks like any other hovered row, and in light mode `accent` and `background` differ by 1.09:1. So the pressed
+state adds a leading bar:
 
 ```
 <li class="relative ...">                                     ← already relative, SidebarItem.tsx:47
@@ -168,7 +176,9 @@ consumes no layout, and it is the only recurring state marker that survives hove
 new primitives, drop the bar and accept that pressed state is only visible while not hovered — say which in the
 review, do not invent a third variant.
 
-The control never navigates (`type="button"`, no `href`), and `toggleDual()` is the only handler. Layout shift:
+The control never navigates: in the controlled branch `onSelect` fires `toggleDual()` and the element is a
+`<button type="button">` with no `href`; by contrast the default `Link` branch (`:60–71`) would navigate, so the
+row must never be rendered without `onSelect` — that is the one prop the row itself depends on. Layout shift:
 below `xl` the `<li>` is `display:none` and Tailwind's `space-y-2` is `> :not([hidden]) ~ :not([hidden])`, so the
 row after it keeps its normal 8px margin and nothing moves. At `xl` and up the row adds 36 + 8 = **44px** of
 height to the nav, which pushes the `extraSections` block (Separator + `AllLists` + `SidebarVersion`) down by
@@ -188,11 +198,14 @@ only when the dual layout is on; at 1024–1279 no row is rendered and the nav's
   the pane padding. It does not start at the first card or stop at the last.
 - No `bg`, no `shadow`, no `rounded`, no gradient on either pane; both keep `bg-panel` from `main`.
 
-**Why it does not read as a card boundary.** Card edges inside a pane already have a language of their own:
-`mb-4 border border-border bg-card` with `rounded-[inherit]` (`BookmarksGrid.tsx:41`), i.e. an inset, rounded,
-white rectangle that starts *inside* the 16px padding. The divider is the opposite in every axis: flush to the
-pane edge, square, full-bleed, and on the panel background. A user reads it as a splitter because a card can
-never touch the pane edge.
+**Why it does not read as a card boundary.** Card edges inside a pane already have a language of their own: the
+wrapper is `mb-4 border border-border bg-card hover:shadow-lg` (`BookmarksGrid.tsx:41`) — a **square** border box,
+with no radius class on that line. Where a radius exists it lives one level in, on the content (`rounded-lg` at
+`BookmarkLayoutAdaptingCard.tsx:557` and `:656`) and on the overlay layers that inherit it (`rounded-[inherit]`,
+`:94` and `:248`, inheriting 0 from the square wrapper). The card is also inset by the 16px padding. The divider
+is the opposite in every axis: flush to the pane edge, full-bleed top-to-bottom, one hairline, on the `panel`
+background rather than `card`. A user reads it as a splitter because a card never touches the pane edge and never
+spans the pane's full height.
 
 `main`'s `sm:rounded-xl sm:border` survives the split because **`main` itself does not change** — it is still
 one bordered, rounded panel. `sm:overflow-hidden` (new, replacing `sm:overflow-y-auto`, §8) clips both panes to
@@ -373,12 +386,13 @@ shared list to see the badge/avatar pair.
 ```
 
 **Component.** `Toggle` from `apps/web/components/ui/toggle.tsx` (Radix `Toggle` → real `aria-pressed`,
-`data-state`), wrapped in the existing `Tooltip` pattern used by `ViewOptions.tsx:152–163`.
+`data-state`), wrapped in the existing `Tooltip` pattern used by
+`apps/web/components/dashboard/ViewOptions.tsx:152–163` (`Tooltip` → `TooltipTrigger asChild` → `DropdownMenuTrigger`).
 
 | Property | Value |
 |---|---|
 | Variant | `variant="outline"` (quiet `border-input` square) |
-| Size | `size="sm"` + `className="size-9 px-0"` → 36px square, matching the `size-6` icon button next to it |
+| Size | `size="sm"` + `className="size-9 px-0"` → 36px square, the same height as the adjacent `Button variant="ghost"` (`ListHeader.tsx:105–107`), which is a default 36px button carrying a `size-6` icon |
 | Icon | `Eye` when revealed, `EyeOff` when hidden, `size-4`, `text-muted-foreground` |
 | On state | `data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:border-primary` |
 | Copy | hidden → "Show private bookmarks" (`privacy.reveal_show`), revealed → "Hide private bookmarks" (`privacy.reveal_hide`); same string on the `aria-label` and the tooltip |
@@ -428,7 +442,7 @@ main        sm:overflow-hidden            ← was sm:overflow-y-auto; SidebarLay
 
 **Scrollbar treatment — no double gutter.**
 
-- Reuse the existing `.sidebar-scrollbar` rule (`tooling/tailwind/globals.css:82–117`): 6px width, transparent
+- Reuse the existing `.sidebar-scrollbar` rule (`tooling/tailwind/globals.css:84–117`): 6px width, transparent
   track, thumb transparent until `:hover`/`:focus-within`, 15% then 25% `muted-foreground`, plus the Firefox
   `scrollbar-width: thin` / `scrollbar-color` pair. **No new CSS class** — reusing a class named "sidebar" on a
   pane is a naming debt, not a styling one; renaming it is out of scope.
@@ -460,8 +474,8 @@ overflowing and B not.
 | Pane divider | `border-e border-border` | `border` token, `base.ts:21` / `globals.css:33` |
 | Pane frame + radius | `sm:rounded-xl sm:border` | `SidebarLayout.tsx:29`, unchanged |
 | Active-pane ring | `ring-1 ring-inset ring-muted-foreground/70` | ring utility already used app-wide; tokens `base.ts:23`, `globals.css:25` |
-| Shuffler row | `SidebarItem` + `bg-accent/50 text-foreground` | `SidebarItem.tsx:45–57` |
-| Pane scrollbars | `.sidebar-scrollbar` | `tooling/tailwind/globals.css:82–117` |
+| Shuffler row | `SidebarItem` + `bg-accent/50 text-foreground` | `SidebarItem.tsx:47–48` (the class string; `active` prop arrives with §3.3) |
+| Pane scrollbars | `.sidebar-scrollbar` | `tooling/tailwind/globals.css:84–117` |
 | Pane gutter | `[scrollbar-gutter:stable_both-edges]` | Tailwind arbitrary property, no new CSS |
 | Reveal toggle | `Toggle` + `Tooltip` | `components/ui/toggle.tsx`, `components/ui/tooltip.tsx` |
 | Reveal on state | `bg-primary text-primary-foreground` | `primary` tokens; same language as `SelectionCheckbox`, `icons.tsx:22–27` |
@@ -549,6 +563,7 @@ Nothing here replaces `Sidebar`, `SidebarItem`, `UpdatableBookmarksGrid`, `Bookm
 |---|---|---|
 | `apps/web/components/shared/sidebar/SidebarLayout.tsx` | dual branch in `main` + pane row; `sm:overflow-hidden` | shell |
 | `apps/web/components/shared/sidebar/Sidebar.tsx` | optional `navTrailing` slot as last `<li>` of the first `<ul>` | shell |
+| `apps/web/components/shared/sidebar/SidebarItem.tsx` | `onSelect?: () => void` + `active?: boolean` + `<button type="button">` branch; default `Link`/pathname path unchanged (requirements §3.3). **The Shuffler row is unbuildable without it** | selection — `t_285295f5` (already landed on `karakeep/shuffler-selection` @ `4c68755b`) |
 | `apps/web/components/dashboard/panes/ShufflerToggle.tsx` | **new** client component (the nav is a server component) | shell — **not in its current file list**, add it |
 | `apps/web/components/dashboard/bookmarks/BookmarksGrid.tsx` | dual-mode column clamp; `ownsBulkState` gate | shell |
 | `apps/web/components/dashboard/bookmarks/SecondaryBookmarksPane.tsx` | new: `ListHeader` + grid, mirror badge | shell |
@@ -582,7 +597,10 @@ export default function ListHeader({
 If the privacy card ships `ListHeader` without `trailing`, the shell card must not add it (file ownership) —
 in that case the mirror marker waits for a follow-up card, and the pane is still correct, just unlabelled.
 
-## 13. Screenshot script (what "verified" means for this ticket)
+## 13. Screenshot script (what "verified" will mean for the coder cards)
+
+This is a docs-only ticket with no dev server, so nothing below was run here; it is the acceptance script the
+shell and privacy cards owe their reviewers.
 
 Six shots, all against the seeded dev data (`dev-env` skill), each in light **and** dark:
 
