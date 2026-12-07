@@ -51,6 +51,10 @@ export async function updateShowTags(showTags: boolean) {
   await readModifyWrite(() => ({ showTags }));
 }
 
+export async function updateShowPrivate(showPrivate: boolean) {
+  await readModifyWrite(() => ({ showPrivate }));
+}
+
 export async function updateShowTitle(showTitle: boolean) {
   await readModifyWrite(() => ({ showTitle }));
 }

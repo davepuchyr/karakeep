@@ -301,6 +301,9 @@ export const zGetBookmarksRequestSchema = z.object({
   useCursorV2: z.boolean().optional(),
   sortOrder: zSortOrder.exclude(["relevance"]).optional().default("desc"),
   includeContent: z.boolean().optional().default(false),
+  // A search qualifier string (e.g. `-tag:private`) that is ANDed with the
+  // scope above. Internal to tRPC: it is not exposed on the REST API.
+  searchQuery: z.string().optional(),
 });
 export type ZGetBookmarksRequest = z.infer<typeof zGetBookmarksRequestSchema>;
 

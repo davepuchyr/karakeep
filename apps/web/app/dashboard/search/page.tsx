@@ -3,6 +3,7 @@
 import { Suspense, useEffect } from "react";
 import BookmarksGrid from "@/components/dashboard/bookmarks/BookmarksGrid";
 import BookmarksGridSkeleton from "@/components/dashboard/bookmarks/BookmarksGridSkeleton";
+import { PrivacyRevealToggle } from "@/components/dashboard/bookmarks/PrivacyBadge";
 import { useBookmarkSearch } from "@/lib/hooks/bookmark-search";
 import { useInSearchPageStore } from "@/lib/store/useInSearchPageStore";
 import { useSortOrderStore } from "@/lib/store/useSortOrderStore";
@@ -32,6 +33,9 @@ function SearchComp() {
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-end">
+        <PrivacyRevealToggle />
+      </div>
       {data ? (
         <BookmarksGrid
           hasNextPage={hasNextPage}

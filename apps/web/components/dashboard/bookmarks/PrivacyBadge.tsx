@@ -1,11 +1,55 @@
 "use client";
 
+import { Toggle } from "@/components/ui/toggle";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipPortal,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/client";
-import { Lock } from "lucide-react";
+import { Lock, Eye, EyeOff } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
 import { isPrivateBookmark } from "@/lib/privacy";
+import { useRevealPrivate } from "@/lib/privacy-reveal";
+
+/**
+ * The reveal toggle shared by the list header and the search surface. It reads
+ * the single privacy store, so every mounted instance flips together.
+ */
+export function PrivacyRevealToggle() {
+  const { t } = useTranslation();
+  const { reveal, setReveal } = useRevealPrivate();
+  const revealLabel = reveal
+    ? t("privacy.reveal_hide")
+    : t("privacy.reveal_show");
+
+  return (
+    <Tooltip delayDuration={100}>
+      <TooltipTrigger asChild>
+        <Toggle
+          variant="outline"
+          size="default"
+          className="w-10 px-0 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary"
+          pressed={reveal}
+          onPressedChange={setReveal}
+          aria-label={revealLabel}
+        >
+          {reveal ? (
+            <Eye className="size-4 text-muted-foreground" />
+          ) : (
+            <EyeOff className="size-4 text-muted-foreground" />
+          )}
+        </Toggle>
+      </TooltipTrigger>
+      <TooltipPortal>
+        <TooltipContent>{revealLabel}</TooltipContent>
+      </TooltipPortal>
+    </Tooltip>
+  );
+}
 
 interface PrivacyBadgeProps {
   bookmark: { tags?: readonly { name: string }[] };

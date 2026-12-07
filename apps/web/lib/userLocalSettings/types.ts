@@ -11,6 +11,7 @@ export const zUserLocalSettings = z.object({
   gridColumns: z.number().min(1).max(6).optional().default(3),
   showNotes: z.boolean().optional().default(false),
   showTags: z.boolean().optional().default(true),
+  showPrivate: z.boolean().optional().default(false),
   showTitle: z.boolean().optional().default(true),
   showNewItemCard: z.boolean().optional().default(true),
   imageFit: z.enum(["cover", "contain"]).optional().default("cover"),

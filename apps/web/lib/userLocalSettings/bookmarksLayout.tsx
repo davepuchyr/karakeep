@@ -16,6 +16,7 @@ export const UserLocalSettingsCtx = createContext<
   gridColumns: 3,
   showNotes: false,
   showTags: true,
+  showPrivate: false,
   showTitle: true,
   showNewItemCard: true,
   imageFit: "cover",

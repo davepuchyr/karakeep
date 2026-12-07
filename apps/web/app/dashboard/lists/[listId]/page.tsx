@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Bookmarks from "@/components/dashboard/bookmarks/Bookmarks";
 import ListHeader from "@/components/dashboard/lists/ListHeader";
+import { withPrivacyFilter } from "@/lib/privacy";
+import { getUserLocalSettings } from "@/lib/userLocalSettings/userLocalSettings";
 import { api } from "@/server/api/client";
 import { TRPCError } from "@trpc/server";
 
@@ -33,6 +35,7 @@ export default async function ListPage(props: {
   const searchParams = await props.searchParams;
   const params = await props.params;
   const userSettings = await api.users.settings();
+  const { showPrivate } = await getUserLocalSettings();
   let list;
   try {
     list = await api.lists.get({ listId: params.listId });
@@ -56,10 +59,13 @@ export default async function ListPage(props: {
   return (
     <BookmarkListContextProvider list={list}>
       <Bookmarks
-        query={{
-          listId: list.id,
-          archived: !includeArchived ? false : undefined,
-        }}
+        query={withPrivacyFilter(
+          {
+            listId: list.id,
+            archived: !includeArchived ? false : undefined,
+          },
+          showPrivate,
+        )}
         showDivider={true}
         showEditorCard={list.type === "manual" && canEdit}
         header={<ListHeader initialData={list} />}

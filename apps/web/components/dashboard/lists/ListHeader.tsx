@@ -3,22 +3,15 @@
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/ui/toggle";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipPortal,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/client";
-import { useRevealPrivate } from "@/lib/privacy";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Eye, EyeOff, MoreHorizontal, Sparkles } from "lucide-react";
+import { MoreHorizontal, Sparkles } from "lucide-react";
 
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
 import { ZBookmarkList } from "@karakeep/shared/types/lists";
 
+import { PrivacyRevealToggle } from "../bookmarks/PrivacyBadge";
 import QueryExplainerTooltip from "../search/QueryExplainerTooltip";
 import { ListOptions } from "./ListOptions";
 import {
@@ -36,10 +29,6 @@ export default function ListHeader({
   const api = useTRPC();
   const { t } = useTranslation();
   const router = useRouter();
-  const { reveal, setReveal } = useRevealPrivate();
-  const revealLabel = reveal
-    ? t("privacy.reveal_hide")
-    : t("privacy.reveal_show");
   const { data: list, error } = useQuery(
     api.lists.get.queryOptions(
       {
@@ -116,27 +105,7 @@ export default function ListHeader({
         </div>
       </div>
       <div className="flex shrink-0 items-center">
-        <Tooltip delayDuration={100}>
-          <TooltipTrigger asChild>
-            <Toggle
-              variant="outline"
-              size="default"
-              className="w-10 px-0 data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary"
-              pressed={reveal}
-              onPressedChange={setReveal}
-              aria-label={revealLabel}
-            >
-              {reveal ? (
-                <Eye className="size-4 text-muted-foreground" />
-              ) : (
-                <EyeOff className="size-4 text-muted-foreground" />
-              )}
-            </Toggle>
-          </TooltipTrigger>
-          <TooltipPortal>
-            <TooltipContent>{revealLabel}</TooltipContent>
-          </TooltipPortal>
-        </Tooltip>
+        <PrivacyRevealToggle />
         <ListOptions list={list}>
           <Button variant="ghost">
             <MoreHorizontal className="size-6" />

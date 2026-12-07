@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useClientConfig } from "@/lib/clientConfig";
+import { withPrivacyFilterText } from "@/lib/privacy";
+import { useRevealPrivate } from "@/lib/privacy-reveal";
 import { useSortOrderStore } from "@/lib/store/useSortOrderStore";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
@@ -147,9 +149,18 @@ export function useDoBookmarkSearch() {
 export function useBookmarkSearch() {
   const api = useTRPC();
   const { searchQuery, effectiveSearchMode } = useBookmarkSearchState();
+  const { reveal } = useRevealPrivate();
   const sortOrder = useSortOrderStore((state) => state.sortOrder);
   const effectiveSortOrder =
     effectiveSearchMode === "fts" ? sortOrder : ("relevance" as const);
+
+  // ADR-0003: the privacy qualifier is part of the search text, so the reveal
+  // state is part of the query key. Toggling fetches page 1 for the new state
+  // and never resumes a cursor from the other one.
+  const filteredSearchQuery = useMemo(
+    () => withPrivacyFilterText(searchQuery, reveal),
+    [searchQuery, reveal],
+  );
 
   const {
     data,
@@ -162,7 +173,7 @@ export function useBookmarkSearch() {
   } = useInfiniteQuery(
     api.bookmarks.searchBookmarks.infiniteQueryOptions(
       {
-        text: searchQuery,
+        text: filteredSearchQuery,
         searchMode: effectiveSearchMode,
         sortOrder: effectiveSortOrder,
       },

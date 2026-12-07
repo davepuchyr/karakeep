@@ -5,6 +5,7 @@ import {
   PRIVATE_QUERY_QUALIFIER,
   PRIVATE_TAG,
   withPrivacyFilter,
+  withPrivacyFilterText,
 } from "./privacy";
 
 describe("withPrivacyFilter", () => {
@@ -36,6 +37,23 @@ describe("withPrivacyFilter", () => {
   it("exposes the tag name as the contract with the data", () => {
     expect(PRIVATE_TAG).toBe("private");
     expect(PRIVATE_QUERY_QUALIFIER).toBe("-tag:private");
+  });
+});
+
+describe("withPrivacyFilterText", () => {
+  it("leaves text untouched when revealed", () => {
+    expect(withPrivacyFilterText("foo", true)).toBe("foo");
+  });
+
+  it("appends the qualifier to a free-text query", () => {
+    expect(withPrivacyFilterText("foo", false)).toBe(
+      `foo ${PRIVATE_QUERY_QUALIFIER}`,
+    );
+  });
+
+  it("returns only the qualifier for an empty query", () => {
+    expect(withPrivacyFilterText("", false)).toBe(PRIVATE_QUERY_QUALIFIER);
+    expect(withPrivacyFilterText("   ", false)).toBe(PRIVATE_QUERY_QUALIFIER);
   });
 });
 
