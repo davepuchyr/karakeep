@@ -9,8 +9,9 @@ import {
   CollapsibleContent,
   CollapsibleTriggerChevron,
 } from "@/components/ui/collapsible";
-import { toast } from "@/components/ui/sonner";
-import { BOOKMARK_DRAG_MIME } from "@/lib/bookmark-drag";
+import { BOOKMARK_DRAG_MIME, readBookmarkDrag } from "@/lib/bookmark-drag";
+import { useMoveSelection } from "@/lib/hooks/useMoveSelection";
+import type { MoveSelection } from "@/lib/hooks/useMoveSelection";
 import { useTranslation } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { MoreHorizontal, Plus } from "lucide-react";
@@ -18,7 +19,6 @@ import { MoreHorizontal, Plus } from "lucide-react";
 import type { ZBookmarkList } from "@karakeep/shared/types/lists";
 import {
   augmentBookmarkListsWithInitialData,
-  useAddBookmarkToList,
   useBookmarkLists,
 } from "@karakeep/shared-react/hooks/lists";
 import { ZBookmarkListTreeNode } from "@karakeep/shared/utils/listUtils";
@@ -28,26 +28,36 @@ import { EditListModal } from "../lists/EditListModal";
 import { ListOptions } from "../lists/ListOptions";
 import { InvitationNotificationBadge } from "./InvitationNotificationBadge";
 
-function useDropTarget(listId: string, listName: string) {
-  const { mutateAsync: addToList } = useAddBookmarkToList();
+function useDropTarget(list: ZBookmarkList, moveSelection: MoveSelection) {
   const [dropHighlight, setDropHighlight] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
   const dragCounterRef = useRef(0);
   const { t } = useTranslation();
+  const isSmart = list.type === "smart";
 
   const onDragOver = useCallback((e: React.DragEvent) => {
     if (e.dataTransfer.types.includes(BOOKMARK_DRAG_MIME)) {
       e.preventDefault();
+      // Smart rows accept the drop as well, so the rejection can be explained
+      // inline instead of the browser silently cancelling the drag.
       e.dataTransfer.dropEffect = "copy";
     }
   }, []);
 
-  const onDragEnter = useCallback((e: React.DragEvent) => {
-    if (e.dataTransfer.types.includes(BOOKMARK_DRAG_MIME)) {
-      e.preventDefault();
-      dragCounterRef.current++;
-      setDropHighlight(true);
-    }
-  }, []);
+  const onDragEnter = useCallback(
+    (e: React.DragEvent) => {
+      if (e.dataTransfer.types.includes(BOOKMARK_DRAG_MIME)) {
+        e.preventDefault();
+        setInlineError(null);
+        dragCounterRef.current++;
+        // A smart list can't take bookmarks, so don't advertise it as a target.
+        if (!isSmart) {
+          setDropHighlight(true);
+        }
+      }
+    },
+    [isSmart],
+  );
 
   const onDragLeave = useCallback(() => {
     dragCounterRef.current--;
@@ -61,30 +71,25 @@ function useDropTarget(listId: string, listName: string) {
     async (e: React.DragEvent) => {
       dragCounterRef.current = 0;
       setDropHighlight(false);
-      const bookmarkId = e.dataTransfer.getData(BOOKMARK_DRAG_MIME);
-      if (!bookmarkId) return;
+      const { bookmarkIds, sourceListId } = readBookmarkDrag(e);
+      if (bookmarkIds.length === 0) return;
       e.preventDefault();
-      try {
-        await addToList({ bookmarkId, listId });
-        toast({
-          description: t("lists.add_to_list_success", {
-            list: listName,
-            defaultValue: `Added to "${listName}"`,
-          }),
-        });
-      } catch {
-        toast({
-          description: t("common.something_went_wrong", {
-            defaultValue: "Something went wrong",
-          }),
-          variant: "destructive",
-        });
+      const outcome = await moveSelection(list, bookmarkIds, sourceListId);
+      if (outcome.kind === "smart-list") {
+        setInlineError(t("lists.smart_list_drop_rejected"));
       }
     },
-    [addToList, listId, listName, t],
+    [list, moveSelection, t],
   );
 
-  return { dropHighlight, onDragOver, onDragEnter, onDragLeave, onDrop };
+  return {
+    dropHighlight,
+    inlineError,
+    onDragOver,
+    onDragEnter,
+    onDragLeave,
+    onDrop,
+  };
 }
 
 // Fixed rows stay inert in controlled mode: they have no list id to select.
@@ -108,6 +113,7 @@ function DroppableListSidebarItem({
   setOptionsListId,
   active,
   onSelect,
+  moveSelection,
 }: {
   node: ZBookmarkListTreeNode;
   level: number;
@@ -117,81 +123,98 @@ function DroppableListSidebarItem({
   setOptionsListId: (id: string | null) => void;
   active?: boolean;
   onSelect?: () => void;
+  moveSelection: MoveSelection;
 }) {
   const { t } = useTranslation();
-  const canDrop =
-    node.item.type === "manual" &&
-    (node.item.userRole === "owner" || node.item.userRole === "editor");
-  const { dropHighlight, onDragOver, onDragEnter, onDragLeave, onDrop } =
-    useDropTarget(node.item.id, node.item.name);
+  // Every row accepts the drag: manual rows move, smart rows explain the
+  // rejection inline, and viewer rows surface the server's editor error.
+  const {
+    dropHighlight,
+    inlineError,
+    onDragOver,
+    onDragEnter,
+    onDragLeave,
+    onDrop,
+  } = useDropTarget(node.item, moveSelection);
 
   return (
-    <SidebarItem
-      collapseButton={
-        node.children.length > 0 ? (
-          <CollapsibleTriggerChevron
-            className="size-4"
-            open={open}
-            aria-label={t(open ? "actions.collapse" : "actions.expand")}
-          />
-        ) : (
-          <span className="size-4" />
-        )
-      }
-      logo={
-        <span className="flex">
-          <span className="text-lg"> {node.item.icon}</span>
-        </span>
-      }
-      name={node.item.name}
-      path={`/dashboard/lists/${node.item.id}`}
-      className="group"
-      active={active}
-      onSelect={onSelect}
-      right={
-        <ListOptions
-          onOpenChange={(isOpen) => {
-            if (isOpen) {
-              setOptionsListId(node.item.id);
-            } else {
-              setOptionsListId(null);
-            }
-          }}
-          list={node.item}
-        >
-          <Button
-            size="none"
-            variant="ghost"
-            className="relative"
-            aria-label={t("actions.more_options")}
-          >
-            <MoreHorizontal
-              className={cn(
-                "absolute inset-0 m-auto size-4 opacity-0 transition-opacity duration-100 group-hover:opacity-100",
-                optionsListId == node.item.id ? "opacity-100" : "opacity-0",
-              )}
+    <>
+      <SidebarItem
+        collapseButton={
+          node.children.length > 0 ? (
+            <CollapsibleTriggerChevron
+              className="size-4"
+              open={open}
+              aria-label={t(open ? "actions.collapse" : "actions.expand")}
             />
-            <span
-              className={cn(
-                "px-2.5 text-xs font-light text-muted-foreground opacity-100 transition-opacity duration-100 group-hover:opacity-0",
-                optionsListId == node.item.id || numBookmarks === undefined
-                  ? "opacity-0"
-                  : "opacity-100",
-              )}
+          ) : (
+            <span className="size-4" />
+          )
+        }
+        logo={
+          <span className="flex">
+            <span className="text-lg"> {node.item.icon}</span>
+          </span>
+        }
+        name={node.item.name}
+        path={`/dashboard/lists/${node.item.id}`}
+        className="group"
+        active={active}
+        onSelect={onSelect}
+        right={
+          <ListOptions
+            onOpenChange={(isOpen) => {
+              if (isOpen) {
+                setOptionsListId(node.item.id);
+              } else {
+                setOptionsListId(null);
+              }
+            }}
+            list={node.item}
+          >
+            <Button
+              size="none"
+              variant="ghost"
+              className="relative"
+              aria-label={t("actions.more_options")}
             >
-              {numBookmarks}
-            </span>
-          </Button>
-        </ListOptions>
-      }
-      linkClassName="py-0.5 px-1"
-      style={{ marginLeft: `${level * 1}rem` }}
-      dropHighlight={canDrop && dropHighlight}
-      onDragOver={canDrop ? onDragOver : undefined}
-      onDragEnter={canDrop ? onDragEnter : undefined}
-      onDragLeave={canDrop ? onDragLeave : undefined}
-      onDrop={canDrop ? onDrop : undefined}
-    />
+              <MoreHorizontal
+                className={cn(
+                  "absolute inset-0 m-auto size-4 opacity-0 transition-opacity duration-100 group-hover:opacity-100",
+                  optionsListId == node.item.id ? "opacity-100" : "opacity-0",
+                )}
+              />
+              <span
+                className={cn(
+                  "px-2.5 text-xs font-light text-muted-foreground opacity-100 transition-opacity duration-100 group-hover:opacity-0",
+                  optionsListId == node.item.id || numBookmarks === undefined
+                    ? "opacity-0"
+                    : "opacity-100",
+                )}
+              >
+                {numBookmarks}
+              </span>
+            </Button>
+          </ListOptions>
+        }
+        linkClassName="py-0.5 px-1"
+        style={{ marginLeft: `${level * 1}rem` }}
+        dropHighlight={node.item.type === "manual" && dropHighlight}
+        onDragOver={onDragOver}
+        onDragEnter={onDragEnter}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      />
+      {inlineError && (
+        <li
+          role="alert"
+          className="px-1 pb-1 text-xs text-destructive"
+          style={{ marginLeft: `${level * 1}rem` }}
+        >
+          {inlineError}
+        </li>
+      )}
+    </>
   );
 }
 
@@ -242,6 +265,9 @@ export default function AllLists({
     listsData,
     initialData.lists,
   );
+  // One move runner per tree: the drag payload names its source list, which is
+  // resolved against this tree's (complete) lists cache.
+  const { moveSelection } = useMoveSelection({ lists: lists.data });
 
   // Check if any shared list is currently being viewed. In controlled mode the
   // route no longer describes this tree's selection, so nothing auto-opens.
@@ -326,6 +352,7 @@ export default function AllLists({
             onSelect={
               isControlled ? () => onSelectList?.(node.item.id) : undefined
             }
+            moveSelection={moveSelection}
           />
         )}
       />
@@ -374,6 +401,7 @@ export default function AllLists({
                       ? () => onSelectList?.(node.item.id)
                       : undefined
                   }
+                  moveSelection={moveSelection}
                 />
               )}
             />

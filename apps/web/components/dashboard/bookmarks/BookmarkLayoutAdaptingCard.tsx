@@ -12,7 +12,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useSession } from "@/lib/auth/client";
-import { BOOKMARK_DRAG_MIME } from "@/lib/bookmark-drag";
+import {
+  BOOKMARK_DRAG_MIME,
+  BOOKMARK_DRAG_SOURCE_MIME,
+  serializeBookmarkIds,
+} from "@/lib/bookmark-drag";
 import useBulkActionsStore from "@/lib/bulkActions";
 import { useBulkEditEnabled } from "@/lib/bulkEditContext";
 import { useClientConfig } from "@/lib/clientConfig";
@@ -274,10 +278,25 @@ function DragHandle({
   className?: string;
 }) {
   const { t } = useTranslation();
+  const listContext = useBookmarkListContext();
+  const isBulkEditEnabled = useBulkEditEnabled();
   const handleDragStart = useCallback(
     (e: React.DragEvent) => {
       e.stopPropagation();
-      e.dataTransfer.setData(BOOKMARK_DRAG_MIME, bookmark.id);
+      // A drag started on a selected card carries the whole selection; pane B
+      // opts out of bulk state, so it always drags a single bookmark.
+      const selectedBookmarkIds =
+        useBulkActionsStore.getState().selectedBookmarkIds;
+      const draggedBookmarkIds =
+        isBulkEditEnabled && selectedBookmarkIds.includes(bookmark.id)
+          ? selectedBookmarkIds
+          : [bookmark.id];
+      e.dataTransfer.setData(
+        BOOKMARK_DRAG_MIME,
+        serializeBookmarkIds(draggedBookmarkIds),
+      );
+      // The list this pane shows, so a drop can move instead of copy.
+      e.dataTransfer.setData(BOOKMARK_DRAG_SOURCE_MIME, listContext?.id ?? "");
       e.dataTransfer.effectAllowed = "copy";
 
       // Create a small pill element as the drag preview
@@ -306,7 +325,7 @@ function DragHandle({
       e.dataTransfer.setDragImage(pill, 0, 0);
       requestAnimationFrame(() => pill.remove());
     },
-    [bookmark, t],
+    [bookmark, isBulkEditEnabled, listContext, t],
   );
 
   return (

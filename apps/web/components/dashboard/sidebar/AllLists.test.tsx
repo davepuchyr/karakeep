@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ZBookmarkList } from "@karakeep/shared/types/lists";
@@ -9,10 +15,17 @@ import { listsToTree } from "@karakeep/shared/utils/listUtils";
 
 import AllLists from "./AllLists";
 
-const mocks = vi.hoisted(() => ({ pathname: "/dashboard/lists/l-work" }));
+const mocks = vi.hoisted(() => ({
+  pathname: "/dashboard/lists/l-work",
+  moveSelection: vi.fn(),
+}));
 
 vi.mock("next/navigation", () => ({
   usePathname: () => mocks.pathname,
+}));
+
+vi.mock("@/lib/hooks/useMoveSelection", () => ({
+  useMoveSelection: () => ({ moveSelection: mocks.moveSelection }),
 }));
 
 vi.mock("next/link", () => ({
@@ -85,7 +98,25 @@ const LISTS: ZBookmarkList[] = [
   list({ id: "l-work", name: "Work" }),
   list({ id: "l-deep", name: "Deep", parentId: "l-work" }),
   list({ id: "l-shared", name: "Shared One", userRole: "viewer" }),
+  list({ id: "l-smart", name: "Smart", type: "smart", query: "tag:read" }),
 ];
+
+function dragData(bookmarkIds: string[], sourceListId: string) {
+  const data: Record<string, string> = {
+    "application/x-karakeep-bookmark": JSON.stringify(bookmarkIds),
+    "application/x-karakeep-bookmark-source": sourceListId,
+  };
+  return {
+    types: Object.keys(data),
+    dropEffect: "none",
+    effectAllowed: "",
+    getData: (key: string) => data[key] ?? "",
+    setData: (key: string, value: string) => {
+      data[key] = value;
+    },
+    setDragImage: () => undefined,
+  };
+}
 
 function renderLists(
   props: Partial<React.ComponentProps<typeof AllLists>> = {},
@@ -98,6 +129,12 @@ function renderLists(
 describe("AllLists", () => {
   beforeEach(() => {
     mocks.pathname = "/dashboard/lists/l-work";
+    mocks.moveSelection.mockReset();
+    mocks.moveSelection.mockResolvedValue({
+      kind: "done",
+      results: [],
+      failedIds: [],
+    });
   });
 
   afterEach(() => {
@@ -174,5 +211,56 @@ describe("AllLists", () => {
     });
     fireEvent(li, dragOver);
     expect(dragOver.defaultPrevented).toBe(true);
+  });
+
+  it("drops hand the whole payload to the move runner", async () => {
+    renderLists();
+    const work = await screen.findByRole("link", { name: /Work/ });
+    const li = work.closest("li")!;
+    const dataTransfer = dragData(["b1", "b2"], "l-other");
+
+    fireEvent.dragEnter(li, { dataTransfer });
+    fireEvent.dragOver(li, { dataTransfer });
+    fireEvent.drop(li, { dataTransfer });
+
+    await waitFor(() => expect(mocks.moveSelection).toHaveBeenCalledTimes(1));
+    const [target, bookmarkIds, sourceListId] =
+      mocks.moveSelection.mock.calls[0];
+    expect(target.id).toBe("l-work");
+    expect(bookmarkIds).toEqual(["b1", "b2"]);
+    expect(sourceListId).toBe("l-other");
+  });
+
+  it("AC-C4: a drop on a smart list shows the inline rejection", async () => {
+    mocks.moveSelection.mockResolvedValue({ kind: "smart-list" });
+    renderLists();
+    const smart = await screen.findByRole("link", { name: /Smart/ });
+    const li = smart.closest("li")!;
+
+    fireEvent.drop(li, { dataTransfer: dragData(["b1"], "l-work") });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("lists.smart_list_drop_rejected");
+    expect(mocks.moveSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it("AC-C6: hovering a collapsed folder highlights it without expanding", async () => {
+    mocks.pathname = "/dashboard/lists";
+    renderLists();
+    const work = await screen.findByRole("link", { name: /Work/ });
+    const li = work.closest("li")!;
+    const dataTransfer = dragData(["b1"], "l-other");
+
+    // "Deep" is a child of the collapsed "Work" row.
+    expect(screen.queryByRole("link", { name: /Deep/ })).toBeNull();
+
+    fireEvent.dragEnter(li, { dataTransfer });
+    expect(li.className).toContain("ring-2");
+    expect(screen.queryByRole("link", { name: /Deep/ })).toBeNull();
+
+    fireEvent.drop(li, { dataTransfer });
+    await waitFor(() => expect(mocks.moveSelection).toHaveBeenCalledTimes(1));
+    expect(mocks.moveSelection.mock.calls[0][0].id).toBe("l-work");
+    expect(screen.queryByRole("link", { name: /Deep/ })).toBeNull();
   });
 });
