@@ -273,9 +273,13 @@ const DRAG_HANDLE_REVEAL_CLASS =
 function DragHandle({
   bookmark,
   className,
+  alwaysVisible = false,
 }: {
   bookmark: ZBookmark;
   className?: string;
+  // For selection mode, where the handle is the mode's only drag source. The
+  // reveal transition starts at zero width, which leaves nothing to grab.
+  alwaysVisible?: boolean;
 }) {
   const { t } = useTranslation();
   const listContext = useBookmarkListContext();
@@ -339,7 +343,7 @@ function DragHandle({
           className={cn(
             "flex h-8 w-8 shrink-0 cursor-grab items-center justify-center text-muted-foreground",
             className,
-            DRAG_HANDLE_REVEAL_CLASS,
+            !alwaysVisible && DRAG_HANDLE_REVEAL_CLASS,
           )}
         >
           <GripVertical className="size-4" />
@@ -450,14 +454,29 @@ function CardHoverActions({
  */
 function CompactRowActions({ bookmark }: { bookmark: ZBookmark }) {
   const isBulkEditEnabled = useBulkEditEnabled();
+  const { data: session } = useSession();
+  const isOwner = session?.user?.id === bookmark.userId;
+
+  // Selecting: the handle is the row's only drag source, while the bulk branch
+  // of CardToolbar owns the favourite and the checkbox.
   return (
     <div
       className={cn(
         "relative z-[60] hidden w-24 shrink-0 items-center justify-end opacity-0 transition-opacity duration-200 group-focus-within:opacity-100 group-hover:opacity-100 [@media(pointer:fine)]:sm:flex",
-        isBulkEditEnabled && "invisible",
+        isBulkEditEnabled && "opacity-100",
       )}
     >
-      <CardHoverActions bookmark={bookmark} />
+      {isBulkEditEnabled ? (
+        isOwner && (
+          <DragHandle
+            bookmark={bookmark}
+            alwaysVisible
+            className="pointer-events-auto"
+          />
+        )
+      ) : (
+        <CardHoverActions bookmark={bookmark} />
+      )}
     </div>
   );
 }
@@ -494,9 +513,22 @@ function CardToolbar({
       <div
         className={cn(
           "pointer-events-none flex items-center",
-          inline ? "shrink-0" : cn(TOOLBAR_FLOATING_CLASS, TOOLBAR_TILE_CLASS),
+          inline
+            ? // Above BulkEditSelectionOverlay's z-50, like the floating branch
+              "relative z-[60] shrink-0"
+            : cn(TOOLBAR_FLOATING_CLASS, TOOLBAR_TILE_CLASS),
         )}
       >
+        {/* The container lets clicks through to the selection overlay, so the
+            handle re-enables hit-testing for itself. Compact rows keep theirs in
+            CompactRowActions instead, to keep one handle per card. */}
+        {!starOnly && (
+          <DragHandle
+            bookmark={bookmark}
+            alwaysVisible
+            className="pointer-events-auto"
+          />
+        )}
         <FavouriteButton
           bookmark={bookmark}
           className={
