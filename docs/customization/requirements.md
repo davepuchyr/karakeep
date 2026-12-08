@@ -268,15 +268,17 @@ Fork sits on **0.36.0** (`7e5d87b0`); `thin` currently runs 0.35.0. The first fo
 3. Deploy fork image; verify counts and one list render.
 4. Rollback = previous image + the `.bak` file.
 
-### 6.2 Branch and commit layout
+### 6.2 Branch and commit layout (superseded by `adr/0007`; the granularity rule below still stands)
 
-- `upstream` remote → `karakeep-app/karakeep`; `origin` → `https://github.com/davepuchyr/karakeep.git`.
-- `main` tracks upstream `main` exactly, untouched.
-- Fork work on `fork/<feature>` branches, **one commit per coherent feature** (not squashed patch series) so
-  `git rebase upstream/main` preserves intent and conflict resolution stays local.
+- `upstream` remote → `karakeep-app/karakeep`, **fetch-only** (`git remote set-url --push upstream no_push`);
+  `origin` → `https://github.com/davepuchyr/karakeep.git` (push target).
+- `main` is the fork **trunk**, never rewritten and never force-pushed. Upstream enters it as one
+  `--no-ff` merge commit per upstream release (`adr/0007` §2).
+- Fork work on `karakeep/<feature>` branches, **one commit per coherent feature** (not squashed patch
+  series); a branch rebases onto `upstream/main` before it merges, so conflict resolution stays local.
 - Interacting commits (e.g. controlled selection + panes shell) stay separate; the build graph encodes order.
-- Integration: an `integration` branch periodically rebased onto `upstream/main` with all fork branches
-  merged; images are cut from it, never from a feature branch.
+- Integration: `integration` is rebuilt by rebase from `upstream/main` + `main` + the open fork branches;
+  images are cut from it, never from a feature branch or from `main`.
 
 ### 6.3 Image tagging and verification gate
 
@@ -289,9 +291,10 @@ Fork sits on **0.36.0** (`7e5d87b0`); `thin` currently runs 0.35.0. The first fo
 
 ### 6.4 Acceptance criteria
 
-- **AC-D1** `git remote -v` shows both `origin` and `upstream`.
-- **AC-D2** `git rebase upstream/main` on each fork branch applies cleanly, or fails only in the files the
-  branch owns.
+- **AC-D1** (`adr/0007`) `git remote -v` shows `origin` with a real push URL and `upstream` with push URL
+  `no_push`, and `git log -1 upstream/main` resolves after a fetch.
+- **AC-D2** `git rebase upstream/main` on each `karakeep/*` branch applies cleanly, or fails only in the
+  files the branch owns.
 - **AC-D3** The image tag encodes both upstream version and fork revision.
 - **AC-D4** A deploy is preceded by a dated `.bak` and a successful restore rehearsal.
 - **AC-D5** Upgrading upstream requires touching only `apps/web` fork files plus the rebase.

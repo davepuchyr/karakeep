@@ -1,6 +1,8 @@
 # ADR-0004 — fork base 0.36.0, feature branches, rebase onto upstream
 
-Status: accepted · Date: 2026-12-07
+Status: accepted · Date: 2026-12-07 · **Branch layout below superseded 2026-12-08 by `adr/0007`**
+(`main` is the fork trunk, `upstream/main` is absorbed by merge; `requirements.md` §6.2/§6.4 AC-D1–D2
+revised). The release gate in this ADR stands.
 
 ## Context
 
@@ -20,7 +22,8 @@ Upstream ships frequently and moves `apps/web` (Next 16.4.6, React 19.3.0, tRPC 
 Fork from 0.36.0. The first fork deploy doubles as the 0.35 → 0.36 upgrade, gated on a dated SQLite `.backup`,
 a restore rehearsal (423 bookmarks / 27 lists), then the deploy, with rollback = previous image + `.bak`.
 
-Branch layout:
+Branch layout (**superseded by `adr/0007`** — `main` is the fork trunk, `upstream` is fetch-only,
+feature branches rebase onto `upstream/main`; the one-commit-per-feature rule still stands):
 
 - `upstream` → `karakeep-app/karakeep`; `origin` → `davepuchyr/karakeep` (`origin` currently has no `upstream`).
 - `main` tracks upstream; fork work on `fork/<feature>`, **one commit per coherent feature** (not squashed).
