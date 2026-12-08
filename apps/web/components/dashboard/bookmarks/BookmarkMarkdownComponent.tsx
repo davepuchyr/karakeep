@@ -14,6 +14,7 @@ export function BookmarkMarkdownComponent({
   children: bookmark,
   readOnly = true,
   className,
+  disableNativeDrag = false,
 }: {
   children: {
     id: string;
@@ -23,6 +24,9 @@ export function BookmarkMarkdownComponent({
   };
   readOnly?: boolean;
   className?: string;
+  // The note is rendered inside a drag source: its links must not start a
+  // native drag.
+  disableNativeDrag?: boolean;
 }) {
   const { t } = useTranslation();
   const { mutate: updateBookmarkMutator, isPending } = useUpdateBookmark({
@@ -49,7 +53,11 @@ export function BookmarkMarkdownComponent({
   return (
     <div className="h-full">
       {readOnly ? (
-        <MarkdownReadonly onSave={onSave} className={className}>
+        <MarkdownReadonly
+          onSave={onSave}
+          className={className}
+          disableNativeDrag={disableNativeDrag}
+        >
           {bookmark.content.text}
         </MarkdownReadonly>
       ) : (

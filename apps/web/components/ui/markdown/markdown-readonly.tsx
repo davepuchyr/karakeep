@@ -80,12 +80,16 @@ export function MarkdownReadonly({
   className,
   onSave,
   skipHtml,
+  disableNativeDrag = false,
 }: {
   children: string;
   className?: string;
   onSave?: (markdown: string) => void;
   // Drops raw HTML instead of showing it as text.
   skipHtml?: boolean;
+  // For markdown rendered inside a drag source (a bookmark card): its links and
+  // images must not start a native drag carrying a URL.
+  disableNativeDrag?: boolean;
 }) {
   /**
    * This method is triggered when a checkbox is toggled from the masonry view
@@ -130,6 +134,18 @@ export function MarkdownReadonly({
         className,
       )}
       components={{
+        a: ({ node: _node, children, ...props }) => (
+          <a {...props} draggable={disableNativeDrag ? false : undefined}>
+            {children}
+          </a>
+        ),
+        img: ({ node: _node, alt, ...props }) => (
+          <img
+            {...props}
+            alt={alt ?? ""}
+            draggable={disableNativeDrag ? false : undefined}
+          />
+        ),
         input: (props) =>
           props.type === "checkbox" ? (
             <input

@@ -141,6 +141,7 @@ export default function BookmarkActionBar({
               <Link
                 href={`/dashboard/preview/${bookmark.id}`}
                 aria-label={t("actions.preview")}
+                draggable={false}
                 // Also in the card's menu
                 tabIndex={-1}
                 className={cn(

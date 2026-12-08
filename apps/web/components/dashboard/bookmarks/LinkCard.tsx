@@ -102,7 +102,15 @@ function LinkImage({
 
   let img: React.ReactNode = null;
   if (isBookmarkStillCrawling(bookmark)) {
-    img = <Image className={className} alt="" fill src="/blur.avif" />;
+    img = (
+      <Image
+        className={className}
+        alt=""
+        fill
+        src="/blur.avif"
+        draggable={false}
+      />
+    );
   } else if (imageDetails) {
     img = (
       <CardImage

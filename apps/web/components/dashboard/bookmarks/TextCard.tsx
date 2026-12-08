@@ -159,6 +159,7 @@ export default function TextCard({
           >
             <BookmarkMarkdownComponent
               readOnly={true}
+              disableNativeDrag={true}
               className={cn(
                 "prose-sm prose-headings:my-1 prose-headings:text-sm prose-headings:font-medium prose-p:my-1 prose-code:before:content-none prose-code:after:content-none prose-pre:whitespace-pre-wrap",
                 !hasVisibleTitle && FIRST_LINE_AS_TITLE_CLASS,
