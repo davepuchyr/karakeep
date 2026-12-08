@@ -347,3 +347,38 @@ Additional acceptance criteria:
 - **AC-C9** Dragging a tag pill inside a card merges tags and produces zero `lists.*` mutations.
 - **AC-C10** In selection mode a card click toggles selection and starts no drag; the handle remains the drag
   source and still carries the whole selection.
+
+---
+
+## 10. Amendment — a pane is a drop target (`adr/0009`, 2026-12-08)
+
+In dual mode a card can be dragged from one pane onto the other, landing in the target pane's list. The
+payload and the move engine are unchanged: §5's matrix and AC-C1…C6 govern, now reachable from a pane.
+
+Rules added:
+
+1. **Semantics are the sidebar's**: add to the target list, then remove from the source list (D-1). No new
+   mutation path; `useMoveSelection` is instantiated by the panes, never copied.
+2. **The target is resolved from state**, not context: pane B from `usePanesStore.secondaryListId`, pane A
+   from the routed list id (`usePathname()` + the store's regex), both looked up in the lists cache. The
+   provider that would supply it renders below `DashboardPanes` (D-2).
+3. **No list resolved → not a target**: no highlight and no `preventDefault`, so the cursor reads no-drop.
+   This distinguishes "cannot receive" from "receives but no-ops" (D-3).
+4. **Both directions work** (D-4). **A drop on the pane showing the source list is a silent no-op** — the
+   source list is unreadable until drop, so the highlight precedes the no-op (D-5).
+5. **The pane highlights with `ring-2 ring-primary` plus a `→ <list name>` label**, distinct from the
+   active-pane ring; enter/leave uses a counter (D-6).
+6. **A smart-list target explains itself with a toast** — panes have no row to annotate inline (D-8).
+
+Additional acceptance criteria:
+
+- **AC-C11** A card dragged from pane A onto pane B performs `lists.addToList` then `lists.removeFromList` for
+  pane B's list, one each, in that order.
+- **AC-C12** A pane with no resolved list (All Lists, Favourites, search, tag, empty pane B, lists still
+  loading) accepts no drop: no highlight, no `preventDefault`, zero mutations.
+- **AC-C13** Dropping onto a pane showing the source list is a silent no-op: zero requests, no toast.
+- **AC-C14** Dropping onto a pane showing a smart list produces zero mutations and one
+  `lists.smart_list_drop_rejected` toast.
+- **AC-C15** Dragging from pane B onto pane A moves the bookmark the other way.
+- **AC-C16** A 3-item selection dragged from A onto B moves all three; with one add rejected the toast reads
+  `Moved 2 of 3 — 1 failed` and the failed item stays selected.
