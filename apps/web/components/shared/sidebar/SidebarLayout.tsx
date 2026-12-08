@@ -1,16 +1,14 @@
-import { Suspense } from "react";
-import ErrorFallback from "@/components/dashboard/ErrorFallback";
+import DashboardShell from "@/components/dashboard/shell/DashboardShell";
 import Header from "@/components/dashboard/header/Header";
-import SecondaryBookmarksPane from "@/components/dashboard/bookmarks/SecondaryBookmarksPane";
-import DashboardPanes from "@/components/dashboard/panes/DashboardPanes";
 import DemoModeBanner from "@/components/DemoModeBanner";
-import { Separator } from "@/components/ui/separator";
-import LoadingSpinner from "@/components/ui/spinner";
-import ValidAccountCheck from "@/components/utils/ValidAccountCheck";
-import { ErrorBoundary } from "react-error-boundary";
+import SidebarBrand from "@/components/shared/sidebar/SidebarBrand";
 
 import serverConfig from "@karakeep/shared/config";
 
+/**
+ * Server wrapper: auth/data stay in `layout.tsx`; the single/dual arrangement
+ * lives in the client `DashboardShell` (ADR-0006 §3).
+ */
 export default function SidebarLayout({
   children,
   mobileSidebar,
@@ -25,26 +23,17 @@ export default function SidebarLayout({
   modal?: React.ReactNode;
 }) {
   return (
-    <div className="sm:fixed sm:inset-0 sm:overflow-hidden">
-      <Header />
-      <div className="flex min-h-[calc(100vh-64px)] w-full flex-col sm:h-[calc(100dvh-64px)] sm:flex-row sm:overflow-hidden">
-        <ValidAccountCheck />
-        <div className="hidden flex-none sm:flex">{sidebar}</div>
-        <main className="flex-1 bg-panel sm:mb-2 sm:me-2 sm:min-h-0 sm:overflow-y-auto sm:rounded-xl sm:border">
-          {serverConfig.demoMode && <DemoModeBanner />}
-          <div className="block w-full sm:hidden">
-            {mobileSidebar}
-            <Separator />
-          </div>
-          {modal}
-          <DashboardPanes secondaryPane={<SecondaryBookmarksPane />}>
-            <ErrorBoundary fallback={<ErrorFallback />}>
-              <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
-            </ErrorBoundary>
-          </DashboardPanes>
-        </main>
-        {secondarySidebar}
-      </div>
-    </div>
+    <DashboardShell
+      header={<Header />}
+      compactHeader={<Header showLogo={false} />}
+      sidebar={sidebar}
+      secondarySidebar={secondarySidebar}
+      sidebarBrand={<SidebarBrand />}
+      mobileSidebar={mobileSidebar}
+      modal={modal}
+      demoBanner={serverConfig.demoMode ? <DemoModeBanner /> : null}
+    >
+      {children}
+    </DashboardShell>
   );
 }
