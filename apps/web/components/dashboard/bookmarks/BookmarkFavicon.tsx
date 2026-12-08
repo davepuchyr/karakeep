@@ -43,6 +43,7 @@ export default function BookmarkFavicon({
       width={16}
       height={16}
       unoptimized
+      draggable={false}
       // A mid-tone chip, which neither a white nor a black icon can vanish on, in
       // either theme. The ring grows it without moving anything.
       className={cn(

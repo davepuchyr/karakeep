@@ -40,6 +40,7 @@ function AssetImage({
           href={`/dashboard/preview/${bookmark.id}`}
           tabIndex={-1}
           aria-hidden
+          draggable={false}
           // The image fills this, so it needs a position of its own
           className="absolute inset-0"
         >
@@ -61,6 +62,7 @@ function AssetImage({
             href={`/dashboard/preview/${bookmark.id}`}
             tabIndex={-1}
             aria-hidden
+            draggable={false}
             className={cn(
               className,
               "flex items-center justify-center bg-muted text-muted-foreground",
@@ -76,6 +78,7 @@ function AssetImage({
           href={`/dashboard/preview/${bookmark.id}`}
           tabIndex={-1}
           aria-hidden
+          draggable={false}
           className="absolute inset-0"
         >
           <Image
@@ -83,6 +86,7 @@ function AssetImage({
             src={getAssetUrl(screenshotAssetId)}
             fill={true}
             unoptimized
+            draggable={false}
             onError={() => setFailedScreenshotId(screenshotAssetId)}
             // A screenshot of the first page, whose top says what it is
             className={cn(className, imageFit === "cover" && "object-top")}
@@ -110,7 +114,10 @@ export default function AssetCard({
   return (
     <BookmarkLayoutAdaptingCard
       title={
-        <Link href={`/dashboard/preview/${bookmarkedAsset.id}`}>
+        <Link
+          href={`/dashboard/preview/${bookmarkedAsset.id}`}
+          draggable={false}
+        >
           {getBookmarkDisplayTitle(bookmarkedAsset) ?? t("common.untitled")}
         </Link>
       }

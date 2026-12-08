@@ -44,6 +44,7 @@ export default function TagList({
                 "relative max-sm:after:absolute max-sm:after:left-1/2 max-sm:after:top-1/2 max-sm:after:h-11 max-sm:after:w-full max-sm:after:min-w-11 max-sm:after:-translate-x-1/2 max-sm:after:-translate-y-1/2 max-sm:after:content-['']",
               )}
               href={`/dashboard/tags/${t.id}`}
+              draggable={false}
               // A card's tab stops are its title and its menu
               tabIndex={-1}
             >

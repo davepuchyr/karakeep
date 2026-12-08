@@ -2,7 +2,6 @@
 
 import type { BookmarksLayoutTypes } from "@/lib/userLocalSettings/types";
 import type { ReactNode } from "react";
-import { useCallback } from "react";
 import Link from "next/link";
 import { ButtonWithTooltip } from "@/components/ui/button";
 import {
@@ -12,11 +11,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useSession } from "@/lib/auth/client";
-import {
-  BOOKMARK_DRAG_MIME,
-  BOOKMARK_DRAG_SOURCE_MIME,
-  serializeBookmarkIds,
-} from "@/lib/bookmark-drag";
 import useBulkActionsStore from "@/lib/bulkActions";
 import { useBulkEditEnabled } from "@/lib/bulkEditContext";
 import { useClientConfig } from "@/lib/clientConfig";
@@ -62,6 +56,7 @@ import {
 import { NotePreview } from "./NotePreview";
 import TagList from "./TagList";
 import { useArchiveBookmarkWithUndo } from "./useArchiveBookmarkWithUndo";
+import { useBookmarkDragSource } from "./useBookmarkDragSource";
 
 interface Props {
   bookmark: ZBookmark;
@@ -98,6 +93,9 @@ function KeyboardPreviewLink({ bookmark }: { bookmark: ZBookmark }) {
     <Link
       href={`/dashboard/preview/${bookmark.id}`}
       aria-label={`${t("actions.preview")}: ${title}`}
+      // The card itself is the drag source; a native drag on this anchor would
+      // add text/uri-list to the payload.
+      draggable={false}
       className="pointer-events-none absolute inset-0 z-[1] rounded-[inherit] outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50"
     />
   );
@@ -282,55 +280,9 @@ function DragHandle({
   alwaysVisible?: boolean;
 }) {
   const { t } = useTranslation();
-  const listContext = useBookmarkListContext();
-  const isBulkEditEnabled = useBulkEditEnabled();
-  const handleDragStart = useCallback(
-    (e: React.DragEvent) => {
-      e.stopPropagation();
-      // A drag started on a selected card carries the whole selection; pane B
-      // opts out of bulk state, so it always drags a single bookmark.
-      const selectedBookmarkIds =
-        useBulkActionsStore.getState().selectedBookmarkIds;
-      const draggedBookmarkIds =
-        isBulkEditEnabled && selectedBookmarkIds.includes(bookmark.id)
-          ? selectedBookmarkIds
-          : [bookmark.id];
-      e.dataTransfer.setData(
-        BOOKMARK_DRAG_MIME,
-        serializeBookmarkIds(draggedBookmarkIds),
-      );
-      // The list this pane shows, so a drop can move instead of copy.
-      e.dataTransfer.setData(BOOKMARK_DRAG_SOURCE_MIME, listContext?.id ?? "");
-      e.dataTransfer.effectAllowed = "copy";
-
-      // Create a small pill element as the drag preview
-      const pill = document.createElement("div");
-      const title = getBookmarkDisplayTitle(bookmark) ?? t("common.untitled");
-      pill.textContent =
-        title.length > 40 ? title.substring(0, 40) + "\u2026" : title;
-      Object.assign(pill.style, {
-        position: "fixed",
-        left: "-9999px",
-        top: "-9999px",
-        padding: "6px 12px",
-        borderRadius: "8px",
-        backgroundColor: "hsl(var(--card))",
-        border: "1px solid hsl(var(--border))",
-        boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-        fontSize: "13px",
-        fontFamily: "inherit",
-        color: "hsl(var(--foreground))",
-        maxWidth: "240px",
-        whiteSpace: "nowrap",
-        overflow: "hidden",
-        textOverflow: "ellipsis",
-      });
-      document.body.appendChild(pill);
-      e.dataTransfer.setDragImage(pill, 0, 0);
-      requestAnimationFrame(() => pill.remove());
-    },
-    [bookmark, isBulkEditEnabled, listContext, t],
-  );
+  // The same payload and drag image as a card-body drag (ADR-0008 D-1, D-7).
+  // Selection mode reaches it only through this handle (D-5).
+  const { onDragStart } = useBookmarkDragSource(bookmark);
 
   return (
     <Tooltip delayDuration={300}>
@@ -339,7 +291,7 @@ function DragHandle({
           draggable
           role="img"
           aria-label={t("actions.drag_to_list")}
-          onDragStart={handleDragStart}
+          onDragStart={onDragStart}
           className={cn(
             "flex h-8 w-8 shrink-0 cursor-grab items-center justify-center text-muted-foreground",
             className,
@@ -600,6 +552,10 @@ function ListView({
       : undefined;
   const isTagging = isBookmarkStillTagging(bookmark);
   const img = image("list", cn("size-full rounded-md", imgFitClass));
+  // The whole card is a drag source in normal mode; selection mode keeps the
+  // handle as its only one, as the selection overlay owns this surface.
+  const { onDragStart } = useBookmarkDragSource(bookmark);
+  const isBulkEditEnabled = useBulkEditEnabled();
 
   return (
     <div
@@ -608,6 +564,8 @@ function ListView({
         className,
       )}
       data-bookmark-index={bookmarkIndex}
+      draggable={!isBulkEditEnabled}
+      onDragStart={onDragStart}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
       <OwnerIndicator bookmark={bookmark} className="left-3 top-3" />
@@ -708,6 +666,10 @@ function GridView({
   const hasTitleLink = showTitle && !!title;
   const hasNoteInFixedHeight = isFixedHeight && !!note;
   const isPrivate = isPrivateBookmark(bookmark);
+  // Same as the list layout: the card drags in normal mode, the handle in
+  // selection mode.
+  const { onDragStart } = useBookmarkDragSource(bookmark);
+  const isBulkEditEnabled = useBulkEditEnabled();
 
   return (
     <div
@@ -722,6 +684,8 @@ function GridView({
         isFixedHeight && "h-[calc(var(--banner-h)+8.25rem)] max-sm:h-auto",
       )}
       data-bookmark-index={bookmarkIndex}
+      draggable={!isBulkEditEnabled}
+      onDragStart={onDragStart}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
       <OwnerIndicator
@@ -817,6 +781,7 @@ function CompactView({
   const { t } = useTranslation();
   const { showTitle } = useBookmarkDisplaySettings();
   const isBulkEditEnabled = useBulkEditEnabled();
+  const { onDragStart } = useBookmarkDragSource(bookmark);
 
   return (
     <div
@@ -825,6 +790,8 @@ function CompactView({
         className,
       )}
       data-bookmark-index={bookmarkIndex}
+      draggable={!isBulkEditEnabled}
+      onDragStart={onDragStart}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
       <OwnerIndicator bookmark={bookmark} />
@@ -845,7 +812,7 @@ function CompactView({
       {showTitle ? (
         <div className="line-clamp-2 min-w-0 flex-1 break-words font-medium sm:line-clamp-none sm:truncate">
           {title ?? (
-            <Link href={`/dashboard/preview/${bookmark.id}`}>
+            <Link href={`/dashboard/preview/${bookmark.id}`} draggable={false}>
               {getBookmarkDisplayTitle(bookmark) ?? t("common.untitled")}
             </Link>
           )}
@@ -855,6 +822,7 @@ function CompactView({
         // The keyboard has KeyboardPreviewLink.
         <Link
           href={`/dashboard/preview/${bookmark.id}`}
+          draggable={false}
           tabIndex={-1}
           aria-hidden
           className="min-w-0 flex-1 self-stretch"

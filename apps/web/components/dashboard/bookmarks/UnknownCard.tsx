@@ -23,7 +23,7 @@ export default function UnknownCard({
       title={
         // A linked title, as the card relies on it to open the preview
         bookmark.title ? (
-          <Link href={`/dashboard/preview/${bookmark.id}`}>
+          <Link href={`/dashboard/preview/${bookmark.id}`} draggable={false}>
             {bookmark.title}
           </Link>
         ) : undefined
@@ -38,6 +38,7 @@ export default function UnknownCard({
           href={`/dashboard/preview/${bookmark.id}`}
           // The card's own preview link is the tab stop
           tabIndex={-1}
+          draggable={false}
           className="flex size-full flex-1 flex-col items-center justify-center bg-muted text-muted-foreground"
         >
           <AlertCircle className="mb-2 size-5" />

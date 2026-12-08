@@ -34,6 +34,7 @@ export default function CardImage({
       fill
       alt={alt}
       src={src}
+      draggable={false}
       className={cn(
         !isScreenshot && "dark:brightness-95",
         className,
