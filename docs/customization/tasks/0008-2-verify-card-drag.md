@@ -1,15 +1,18 @@
-# Card 0008-2 — Browser verification: card-level drag (AC-C7…C10)
+# Checklist 0008-2 — Browser verification: card-level drag (AC-C7…C10)
 
-Repo & base branch: `/home/hermes/src/karakeep` @ `karakeep/card-drag` (worktree: auto; child of `0008-1`)
+Run by the **same-card reviewer** on card `0008-1`'s worktree (`karakeep/card-drag`). This is not a separate
+board card: the reviewer needs the coder's checkout, and a second worktree cannot check out the same branch.
+
+Repo & base branch: `/home/hermes/src/karakeep` @ `karakeep/card-drag` (card `0008-1`'s worktree)
 Governing contract:  `docs/customization/adr/0008-card-level-drag-source.md`; `requirements.md` §9
 Files in scope:      `docs/customization/verification-0008.md` (new),
                      `docs/customization/verification-shots/0008-*.png` (new)
-                     | out of scope: all application source — findings go back to card `0008-1`, never fixed here
+                     | out of scope: all application source — findings block card `0008-1`, never fixed here
 Verify with:         `pnpm --filter @karakeep/web dev`, driven through a real browser (CDP `Input.*` /
                      `DataTransfer` injection), against a seeded dev instance
-Review mode:         n/a — this card *is* the verification step for `0008-1`
+Review mode:         n/a — this checklist *is* the review step for `0008-1`
 
-## Why this card exists
+## Why this check exists
 
 ADR-0008 §Consequences says AC-C7…C10 cannot be covered by jsdom: they are gesture-level facts about native
 HTML5 drag (which element became the drag source, what landed in `dataTransfer.types`, whether a click

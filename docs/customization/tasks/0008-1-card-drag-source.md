@@ -13,8 +13,10 @@ Files in scope:      `apps/web/components/dashboard/bookmarks/BookmarkLayoutAdap
                      `apps/web/components/dashboard/UploadDropzone.tsx`, `packages/**`, `apps/mobile/**`
 Verify with:         `pnpm --filter @karakeep/web typecheck` · `pnpm --filter @karakeep/web lint` ·
                      `pnpm --filter @karakeep/web format` · `pnpm --filter @karakeep/web test` ·
-                     `pnpm --filter @karakeep/web dev` then the AC-C7…C10 script below
-Review mode:         same-card (`kanban_request_review`), then reviewer card `0008-2` runs the browser ACs
+                     `pnpm --filter @karakeep/web dev`, then the browser checks in
+                     `docs/customization/tasks/0008-2-verify-card-drag.md`
+Review mode:         same-card (`kanban_request_review`); the reviewer runs the checks in
+                     `docs/customization/tasks/0008-2-verify-card-drag.md` against this same worktree
 
 ## What to build
 
