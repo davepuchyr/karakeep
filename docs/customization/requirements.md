@@ -53,19 +53,26 @@ state for panes (ADR-0001); mobile dual-pane.
 
 ## 3. Feature A — dual-pane "Shuffler" layout
 
-### 3.1 Geometry
+### 3.1 Geometry (amended by `adr/0006` — the sidebars are full height and the header is centred)
 
 ```
-┌────────────┬──────────────────┬──────────────────┬────────────┐
-│  Sidebar A │      List A      │      List B      │  Sidebar B │
-│  tree A    │  own scroll      │  own scroll      │  tree B    │
-│  w-60/72   │  basis-1/2       │  basis-1/2       │  w-60/72   │
-└────────────┴──────────────────┴──────────────────┴────────────┘
+┌────────────┬──────────────────────────────┬────────────┐
+│ Brand row  │  Header (search, actions,    │ Brand row  │  h-16
+├────────────┼──────────────────────────────┼────────────┤
+│  Sidebar A │     List A     │    List B   │  Sidebar B │  100dvh - 64px
+│  nav +     │   own scroll   │ own scroll  │  nav +     │
+│  tree A    │   basis-1/2    │ basis-1/2   │  tree B    │
+│  w-60/72   │                │             │  w-60/72   │
+└────────────┴──────────────────────────────┴────────────┘
 ```
 
+- Both rails run the full viewport height and each carries the Karakeep logo as its top `h-16` row; the
+  header is the top row of the **centre** column only, so the search input never spans a sidebar
+  (AC-A11–A13). In single-pane mode the header is full width again and no brand row exists (AC-A14).
 - Sidebars keep the existing widths: `w-60` (`240px`), `xl:w-72` (`288px`) — `Sidebar.tsx:21`.
-- Lists split the remaining inline space **50/50**, each with its own scroll container.
-- Enabled only at `≥ xl` (1280px). At 1280 the lists are ~352px each; at 1440 ~470px. Below `xl` the
+- Lists split the remaining inline space **50/50**, each with its own scroll container: 348px each at
+  1280, 428px at 1440, 668px at 1920 (`(viewport − 576 − 8) / 2`).
+- Enabled only at `≥ xl` (1280px), which is also why both rails are always 288px there. Below `xl` the
   Shuffler control is not rendered.
 - `@modal` preview keeps overlaying the whole route; it is not a pane.
 
@@ -147,6 +154,20 @@ existing server component `<Bookmarks>`.
   the route, and still fold with persistence.
 - **AC-A10** Both trees show identical fold state after reload (shared key), even if folded differently
   in-session.
+
+Amended by `adr/0006` (symmetric shell):
+
+- **AC-A11** At ≥1280px in dual mode both rails are 288px, run from `y=0` to the bottom of the viewport,
+  and `left + centre + right` equals the viewport width with no horizontal scrollbar.
+- **AC-A12** In dual mode the header box starts at `x=288` and ends at `W − 288`; the search input stays
+  inside it at 1280px.
+- **AC-A13** Each rail renders the Karakeep logo as a 64px top row aligned with the header, plus the
+  global nav, the Shuffler row, its own tree and the version footer.
+- **AC-A14** Toggling dual off restores today's layout exactly — full-width header with the logo at the
+  left, `[sidebar][main]`, no right rail, no brand rows — pixel-identical to `acd7d37b` at
+  1280/1440/1920, light and dark.
+- **AC-A15** After a reload in dual mode the layout is single pane: no right rail, no brand row,
+  full-width header.
 
 ---
 

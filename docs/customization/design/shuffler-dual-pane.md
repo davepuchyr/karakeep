@@ -43,6 +43,12 @@ Measurement basis (all numbers below derive from these five facts, each verified
 
 ## 1. Geometry
 
+> **Amended 2026-12-08 by `adr/0006`.** The box model below still holds for what lives *inside* `main`
+> (two `basis-1/2` panes, the 8px gutter, the column clamp). It no longer holds for the frame: sidebar B
+> is now the full `<Sidebar>` component (nav + Shuffler + tree + version) at full viewport height with a
+> `h-16` brand row on top, and the header is the top row of the centre column rather than a full-width
+> bar. Read §1.1–§1.2 with that substitution; AC-A11–A15 in `requirements.md` §3.6 are the checks.
+
 ### 1.1 The dual-mode box model
 
 Single pane today: `[sidebar 288][main flex-1]` with `main`'s 8px end margin. Dual mode inserts **one extra
