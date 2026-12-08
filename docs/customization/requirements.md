@@ -314,3 +314,36 @@ Fork sits on **0.36.0** (`7e5d87b0`); `thin` currently runs 0.35.0. The first fo
 `ssh thin:22` refuses connections, so the deployment facts (systemd unit, `db.db`, 423/27 counts, read-only
 API key) were taken from the brief. Confirm at deploy time; the compose-wraps-systemd delivery path was
 confirmed by the operator.
+
+---
+
+## 9. Amendment — the card body is a drag source (`adr/0008`, 2026-12-08)
+
+§5 assumed one drag entry point per card: the hover-revealed `DragHandle`. `adr/0008` widens it. The drop
+side (§5's conflict matrix) is unchanged — every target gates on `BOOKMARK_DRAG_MIME`, not on the element that
+started the drag.
+
+Rules added:
+
+1. **Normal mode**: the whole card is a drag source. Payload assembly lives in one hook
+   (`useBookmarkDragSource`) used by both the card root and the handle — no second copy of "which ids does
+   this drag carry".
+2. **Selection mode**: unchanged from `adr/0005` D-C5 — the always-visible handle is the drag source, because
+   `BulkEditSelectionOverlay` owns the card surface and its click is the mode's gesture.
+3. **A card drag carries bookmark ids only.** Anchors and images inside a card set `draggable={false}`, so
+   `dataTransfer.types` never gains `text/uri-list`. Tag pills cancel `dragstart` so the merge gesture
+   (a different drag system, `react-draggable`) is not hijacked.
+4. **Text selection inside a card is unavailable** as a result. This is a recorded cost chosen by the
+   operator (`adr/0008` D-3), not a defect.
+5. The handle is retained: discoverability, `role="img"` + `aria-label`, and the selection-mode source. The
+   card root gets no `cursor-grab`; the title must keep reading as a link.
+
+Additional acceptance criteria:
+
+- **AC-C7** Press-and-drag anywhere on a card's non-control surface, dropped on a manual list, performs the
+  same `lists.addToList` → `lists.removeFromList` pair as a handle drag — one payload, one move toast.
+- **AC-C8** A card drag exposes only the two karakeep MIMEs in `dataTransfer.types`; dropping it on a
+  textarea inserts nothing.
+- **AC-C9** Dragging a tag pill inside a card merges tags and produces zero `lists.*` mutations.
+- **AC-C10** In selection mode a card click toggles selection and starts no drag; the handle remains the drag
+  source and still carries the whole selection.
