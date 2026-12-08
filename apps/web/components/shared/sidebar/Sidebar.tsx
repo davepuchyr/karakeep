@@ -12,17 +12,23 @@ export default async function Sidebar({
   items,
   extraSections,
   navInsertAfter,
+  ariaLabel,
 }: {
   items: (t: TFunction) => TSidebarItem[];
   extraSections?: React.ReactNode;
   /** Rendered immediately after the entry whose `path` matches, as a sibling <li>. */
   navInsertAfter?: { path: string; item: React.ReactNode };
+  /** Distinguishes multiple `<aside>` landmarks when both rails are mounted. */
+  ariaLabel?: string;
 }) {
   // oxlint-disable-next-line rules-of-hooks
   const { t } = await useTranslation();
 
   return (
-    <aside className="flex h-[calc(100vh-64px)] w-60 flex-col gap-5 p-4 xl:w-72">
+    <aside
+      aria-label={ariaLabel}
+      className="flex h-[calc(100vh-64px)] w-60 flex-col gap-5 p-4 xl:w-72"
+    >
       <div>
         <ul className="space-y-2 text-sm">
           {items(t).map((item) => (

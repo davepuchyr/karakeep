@@ -1,0 +1,837 @@
+{
+  "A11-1280": {
+    "viewport": {
+      "w": 1280,
+      "h": 1000
+    },
+    "scrollWidth": 1280,
+    "asides": [
+      "Primary sidebar",
+      null,
+      "Secondary sidebar"
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 0,
+      "width": 288,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": {
+      "x": 992,
+      "y": 0,
+      "width": 288,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 992,
+      "right": 1280
+    },
+    "centre": {
+      "x": 288,
+      "y": 0,
+      "width": 704,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 288,
+      "right": 992
+    },
+    "header": {
+      "x": 288,
+      "y": 0,
+      "width": 704,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 288,
+      "right": 992
+    },
+    "search": {
+      "x": 340,
+      "y": 11.5,
+      "width": 450,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 340,
+      "right": 790
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 13,
+        "width": 272,
+        "height": 38,
+        "top": 13,
+        "bottom": 51,
+        "left": 16,
+        "right": 288
+      },
+      {
+        "x": 1008,
+        "y": 13,
+        "width": 272,
+        "height": 38,
+        "top": 13,
+        "bottom": 51,
+        "left": 1008,
+        "right": 1280
+      }
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      }
+    },
+    "brandRows": 5
+  },
+  "A11-1440": {
+    "viewport": {
+      "w": 1440,
+      "h": 1000
+    },
+    "scrollWidth": 1440,
+    "asides": [
+      "Primary sidebar",
+      null,
+      "Secondary sidebar"
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 0,
+      "width": 288,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": {
+      "x": 1152,
+      "y": 0,
+      "width": 288,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 1152,
+      "right": 1440
+    },
+    "centre": {
+      "x": 288,
+      "y": 0,
+      "width": 864,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 288,
+      "right": 1152
+    },
+    "header": {
+      "x": 288,
+      "y": 0,
+      "width": 864,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 288,
+      "right": 1152
+    },
+    "search": {
+      "x": 340,
+      "y": 11.5,
+      "width": 610,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 340,
+      "right": 950
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 13,
+        "width": 272,
+        "height": 38,
+        "top": 13,
+        "bottom": 51,
+        "left": 16,
+        "right": 288
+      },
+      {
+        "x": 1168,
+        "y": 13,
+        "width": 272,
+        "height": 38,
+        "top": 13,
+        "bottom": 51,
+        "left": 1168,
+        "right": 1440
+      }
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      }
+    },
+    "brandRows": 5
+  },
+  "A11-1920": {
+    "viewport": {
+      "w": 1920,
+      "h": 1000
+    },
+    "scrollWidth": 1920,
+    "asides": [
+      "Primary sidebar",
+      null,
+      "Secondary sidebar"
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 0,
+      "width": 288,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": {
+      "x": 1632,
+      "y": 0,
+      "width": 288,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 1632,
+      "right": 1920
+    },
+    "centre": {
+      "x": 288,
+      "y": 0,
+      "width": 1344,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 288,
+      "right": 1632
+    },
+    "header": {
+      "x": 288,
+      "y": 0,
+      "width": 1344,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 288,
+      "right": 1632
+    },
+    "search": {
+      "x": 340,
+      "y": 11.5,
+      "width": 1090,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 340,
+      "right": 1430
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 13,
+        "width": 272,
+        "height": 38,
+        "top": 13,
+        "bottom": 51,
+        "left": 16,
+        "right": 288
+      },
+      {
+        "x": 1648,
+        "y": 13,
+        "width": 272,
+        "height": 38,
+        "top": 13,
+        "bottom": 51,
+        "left": 1648,
+        "right": 1920
+      }
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      }
+    },
+    "brandRows": 5
+  },
+  "A14-1280-light": {
+    "viewport": {
+      "w": 1280,
+      "h": 1000
+    },
+    "scrollWidth": 1280,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1280
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1280
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 754,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1078
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A14-1440-light": {
+    "viewport": {
+      "w": 1440,
+      "h": 1000
+    },
+    "scrollWidth": 1440,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1440
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1440
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 914,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1238
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A14-1920-light": {
+    "viewport": {
+      "w": 1920,
+      "h": 1000
+    },
+    "scrollWidth": 1920,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1920
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1920
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 1394,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1718
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A14-1280-dark": {
+    "viewport": {
+      "w": 1280,
+      "h": 1000
+    },
+    "scrollWidth": 1280,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1280
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1280
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 754,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1078
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A14-1440-dark": {
+    "viewport": {
+      "w": 1440,
+      "h": 1000
+    },
+    "scrollWidth": 1440,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1440
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1440,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1440
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 914,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1238
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A14-1920-dark": {
+    "viewport": {
+      "w": 1920,
+      "h": 1000
+    },
+    "scrollWidth": 1920,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1920
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1920
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 1394,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1718
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A15-1280": {
+    "viewport": {
+      "w": 1280,
+      "h": 1000
+    },
+    "scrollWidth": 1280,
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "leftRail": {
+      "x": 0,
+      "y": 64,
+      "width": 288,
+      "height": 936,
+      "top": 64,
+      "bottom": 1000,
+      "left": 0,
+      "right": 288
+    },
+    "rightRail": null,
+    "centre": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 1000,
+      "top": 0,
+      "bottom": 1000,
+      "left": 0,
+      "right": 1280
+    },
+    "header": {
+      "x": 0,
+      "y": 0,
+      "width": 1280,
+      "height": 64,
+      "top": 0,
+      "bottom": 64,
+      "left": 0,
+      "right": 1280
+    },
+    "search": {
+      "x": 324,
+      "y": 11.5,
+      "width": 754,
+      "height": 40,
+      "top": 11.5,
+      "bottom": 51.5,
+      "left": 324,
+      "right": 1078
+    },
+    "logos": [
+      {
+        "x": 16,
+        "y": 80,
+        "width": 256,
+        "height": 36,
+        "top": 80,
+        "bottom": 116,
+        "left": 16,
+        "right": 272
+      },
+      null
+    ],
+    "railFacts": {
+      "left": {
+        "nav": true,
+        "shuffler": true,
+        "tree": false,
+        "version": true
+      },
+      "right": null
+    },
+    "brandRows": 3
+  },
+  "A8-780": {
+    "asides": [
+      "Primary sidebar",
+      null
+    ],
+    "shufflerVisible": false,
+    "header": {
+      "x": 0,
+      "width": 780,
+      "height": 64
+    },
+    "scrollWidth": 780
+  }
+}

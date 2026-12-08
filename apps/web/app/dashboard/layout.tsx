@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import AllLists from "@/components/dashboard/sidebar/AllLists";
-import SecondarySidebar from "@/components/dashboard/panes/SecondarySidebar";
+import SecondaryLists from "@/components/dashboard/panes/SecondaryLists";
 import ShufflerToggle from "@/components/dashboard/panes/ShufflerToggle";
 import MobileSidebar from "@/components/shared/sidebar/MobileSidebar";
 import Sidebar from "@/components/shared/sidebar/Sidebar";
@@ -119,6 +119,7 @@ export default async function Dashboard({
           sidebar={
             <Sidebar
               items={items}
+              ariaLabel="Primary sidebar"
               navInsertAfter={{
                 path: "/dashboard/archive",
                 item: <ShufflerToggle />,
@@ -131,7 +132,22 @@ export default async function Dashboard({
               }
             />
           }
-          secondarySidebar={<SecondarySidebar initialData={lists.data} />}
+          secondarySidebar={
+            <Sidebar
+              items={items}
+              ariaLabel="Secondary sidebar"
+              navInsertAfter={{
+                path: "/dashboard/archive",
+                item: <ShufflerToggle />,
+              }}
+              extraSections={
+                <>
+                  <Separator />
+                  <SecondaryLists initialData={lists.data} />
+                </>
+              }
+            />
+          }
           mobileSidebar={<MobileSidebar items={mobileSidebar} />}
           modal={modal}
         >
