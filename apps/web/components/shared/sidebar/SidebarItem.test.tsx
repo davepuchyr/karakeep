@@ -16,9 +16,25 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
+    onClick,
     ...rest
-  }: React.PropsWithChildren<{ href: string }>) =>
-    React.createElement("a", { href, ...rest }, children),
+  }: React.PropsWithChildren<{
+    href: string;
+    onClick?: React.MouseEventHandler<HTMLAnchorElement>;
+  }>) =>
+    React.createElement(
+      "a",
+      {
+        href,
+        // jsdom would otherwise warn about navigating the document.
+        onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+          e.preventDefault();
+          onClick?.(e);
+        },
+        ...rest,
+      },
+      children,
+    ),
 }));
 
 function renderItem(
@@ -100,6 +116,38 @@ describe("SidebarItem", () => {
     mocks.pathname = "/elsewhere";
     renderItem({ onSelect: vi.fn(), active: true });
     expect(row().className).toContain("bg-accent/50");
+  });
+
+  it("fires onNavigate on a plain primary click", () => {
+    const onNavigate = vi.fn();
+    renderItem({ onNavigate });
+
+    fireEvent.click(screen.getByRole("link", { name: /Inbox/ }));
+
+    expect(onNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it("still renders a real link with its href when onNavigate is set", () => {
+    renderItem({ onNavigate: vi.fn() });
+
+    const link = screen.getByRole("link", { name: /Inbox/ });
+    expect(link.getAttribute("href")).toBe("/dashboard/lists/l-1");
+    expect(screen.queryByRole("button", { name: /Inbox/ })).toBeNull();
+  });
+
+  it.each([
+    ["metaKey", { metaKey: true }],
+    ["ctrlKey", { ctrlKey: true }],
+    ["shiftKey", { shiftKey: true }],
+    ["altKey", { altKey: true }],
+    ["a non-primary button", { button: 1 }],
+  ])("does not fire onNavigate with %s", (_label, init) => {
+    const onNavigate = vi.fn();
+    renderItem({ onNavigate });
+
+    fireEvent.click(screen.getByRole("link", { name: /Inbox/ }), init);
+
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it("keeps drop handlers and the drop highlight in button mode", () => {
