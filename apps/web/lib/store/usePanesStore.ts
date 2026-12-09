@@ -8,9 +8,14 @@ interface PanesState {
   setSecondaryListId: (id: string | null) => void;
 }
 
-const ROUTED_LIST_PATH = /^\/dashboard\/lists\/([^/?#]+)/;
+/**
+ * Matches the `/dashboard/lists/<id>` route. Exported so the dual-pane drop
+ * target resolves pane A's list with the very same pattern as the store
+ * (ADR-0009 D-2) instead of growing a second one.
+ */
+export const ROUTED_LIST_PATH = /^\/dashboard\/lists\/([^/?#]+)/;
 
-function getRoutedListId(): string | null {
+export function getRoutedListId(): string | null {
   if (typeof window === "undefined") {
     return null;
   }
