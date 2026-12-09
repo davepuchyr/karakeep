@@ -410,3 +410,27 @@ Additional acceptance criteria:
 - **AC-C17** Dragging a card from a pane showing a smart list onto a manual list adds the bookmark and issues
   **no** `lists.removeFromList` call; the toast reads "Added to …", not "Moved to … (still in …)".
 - **AC-C18** The same drag from a smart list's own page onto a sidebar list row behaves identically.
+
+---
+
+## 12. Amendment — counts equal the cards a list can show (`adr/0011`, 2026-12-09)
+
+A list showed "3 bookmarks" above two cards. The third member was archived: `bookmarksInLists` still holds the
+row, `List.getSize()` counts it, and the grid filters `archived: false`. Privacy was already honoured on both
+sides; archived was honoured on neither count path.
+
+Rule: **a manual list's count is the number of memberships the grid would render** — `archived = false` plus
+the existing private-reveal rule. One predicate helper feeds both `List.getSize()` and the manual branch of
+`List.getSizes()`; smart lists keep their query-backed size.
+
+Amended expectation (`adr/0007` AC-D5): this is the fork's first change outside `apps/web`, in
+`packages/trpc/models/lists.ts`. It is accepted because counting on the client would leave every other
+consumer of `lists.stats` with the wrong number. The hunk stays minimal and self-contained for rebases.
+
+Additional acceptance criteria:
+
+- **AC-C19** For a list containing one archived bookmark, `lists.stats` equals the number of cards the grid
+  renders — before and after a move.
+- **AC-C20** Toggling the private reveal still changes the count by the number of private members.
+- **AC-C21** `lists.stats` issues one grouped query regardless of list count (no per-list lookups).
+- **AC-C22** Smart-list counts are unchanged: they remain query results.
