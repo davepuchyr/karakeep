@@ -152,12 +152,17 @@ export function useMoveSelection({ lists }: { lists: ZBookmarkList[] }) {
         return { kind: "noop" };
       }
 
+      // Only a manual list has membership to remove; a smart list is a query,
+      // so a drag out of one degrades to add-only (ADR-0010 D-1).
       const from = sourceListId
-        ? lists.find((list) => list.id === sourceListId)
+        ? lists.find(
+            (list) => list.id === sourceListId && list.type === "manual",
+          )
         : undefined;
       if (!from) {
-        // Dropped from a non-list pane (All lists, Favourites, search): there
-        // is no source membership to remove, so the drop only adds.
+        // Dropped from a non-list pane (All lists, Favourites, search) or a
+        // smart list: there is no source membership to remove, so the drop
+        // only adds.
         const failedIds = await addOnly(target, toMove);
         keepFailedSelected(bookmarkIds, failedIds);
         return { kind: "done", results: [], failedIds };

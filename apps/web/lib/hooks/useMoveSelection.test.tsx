@@ -264,6 +264,25 @@ describe("useMoveSelection", () => {
     expect(useBulkActionsStore.getState().selectedBookmarkIds).toEqual([]);
   });
 
+  it("AC-C17/C18: adds only when the drag source is a smart list", async () => {
+    const { result } = renderSelectionHook();
+
+    let outcome!: Awaited<ReturnType<typeof result.current.moveSelection>>;
+    await act(async () => {
+      outcome = await result.current.moveSelection(TARGET, ["b1"], SMART.id);
+    });
+
+    expect(outcome).toEqual({ kind: "done", results: [], failedIds: [] });
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+    expect(mocks.add).toHaveBeenCalledWith({ bookmarkId: "b1", listId: "dst" });
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.order).toEqual(["add:b1->dst"]);
+    expect(mocks.toastSuccess).toHaveBeenCalledWith({
+      key: "lists.add_to_list_success",
+      values: { list: "Target" },
+    });
+  });
+
   it("adds only when the drag started outside a list pane", async () => {
     const { result } = renderSelectionHook();
 
