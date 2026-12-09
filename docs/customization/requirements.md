@@ -382,3 +382,31 @@ Additional acceptance criteria:
 - **AC-C15** Dragging from pane B onto pane A moves the bookmark the other way.
 - **AC-C16** A 3-item selection dragged from A onto B moves all three; with one add rejected the toast reads
   `Moved 2 of 3 — 1 failed` and the failed item stays selected.
+
+---
+
+## 11. Amendment — a smart list is never a move source (`adr/0010`, 2026-12-09)
+
+Reproduction: pane B on the smart list `Research Smart`, card dragged into pane A (`Target`). The bookmark
+landed, but `lists.removeFromList` was issued against the smart list and failed — a smart list is a query and
+has no `bookmarksInLists` rows, so the server's delete matched nothing (`BAD_REQUEST`). The toast then offered
+a Retry that could never succeed.
+
+This predates the pane drop: any smart-list page publishes its list context (`BookmarksGrid.tsx:234`), so the
+same drag onto a sidebar row already failed on `main`.
+
+Rule added to §5's matrix:
+
+| Situation | Behaviour | User-visible feedback |
+|---|---|---|
+| Drag whose **source** is a smart list | **add only** — no membership exists to remove, so no `removeFromList` is ever issued | `Added to <target>`; never "still in <source>" |
+
+And to §9/§10: a drag source can only be a *move* source when it is a manual list. Sources that are not manual
+lists — All Lists, Favourites, search, and now smart lists — all take the same add-only branch. The rule is
+implemented once, in `useMoveSelection`; a pane-side or sidebar-side guard is not acceptable.
+
+Additional acceptance criteria:
+
+- **AC-C17** Dragging a card from a pane showing a smart list onto a manual list adds the bookmark and issues
+  **no** `lists.removeFromList` call; the toast reads "Added to …", not "Moved to … (still in …)".
+- **AC-C18** The same drag from a smart list's own page onto a sidebar list row behaves identically.
