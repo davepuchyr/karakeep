@@ -65,6 +65,34 @@ function shouldHidePrivateBookmarks(ctx: AuthedContext): boolean {
   return ctx.userPrefs !== undefined && !ctx.userPrefs.showPrivate;
 }
 
+/**
+ * ADR-0011: the membership predicate shared by both manual-list count paths.
+ * archived rows are still memberships; the grid never renders them, so the
+ * count must not see them either (ADR-0011 D-1/D-2).
+ *
+ * The exclusion is scoped to the viewer's own bookmarks: a collaborative list
+ * presents other users' archived bookmarks as not archived (Bookmark.asZBookmark
+ * / buildStateFilter), so the grid does render them and the count must too.
+ *
+ * The privacy branch is the pre-existing rule, moved here unchanged.
+ */
+function visibleMembershipCondition(ctx: AuthedContext) {
+  return and(
+    shouldHidePrivateBookmarks(ctx)
+      ? notInArray(bookmarksInLists.bookmarkId, privateBookmarkIdsQuery(ctx))
+      : undefined,
+    notInArray(
+      bookmarksInLists.bookmarkId,
+      ctx.db
+        .select({ id: bookmarks.id })
+        .from(bookmarks)
+        .where(
+          and(eq(bookmarks.archived, true), eq(bookmarks.userId, ctx.user.id)),
+        ),
+    ),
+  );
+}
+
 /** Sub-select of the viewer's bookmarks carrying the `private` tag. */
 function privateBookmarkIdsQuery(ctx: AuthedContext) {
   return ctx.db
@@ -410,12 +438,7 @@ export abstract class List {
             .where(
               and(
                 inArray(bookmarksInLists.listId, manualListIds),
-                shouldHidePrivateBookmarks(ctx)
-                  ? notInArray(
-                      bookmarksInLists.bookmarkId,
-                      privateBookmarkIdsQuery(ctx),
-                    )
-                  : undefined,
+                visibleMembershipCondition(ctx),
               ),
             )
             .groupBy(bookmarksInLists.listId)
@@ -1286,12 +1309,7 @@ export class ManualList extends List {
       .where(
         and(
           eq(bookmarksInLists.listId, this.list.id),
-          shouldHidePrivateBookmarks(this.ctx)
-            ? notInArray(
-                bookmarksInLists.bookmarkId,
-                privateBookmarkIdsQuery(this.ctx),
-              )
-            : undefined,
+          visibleMembershipCondition(this.ctx),
         ),
       );
     return results[0].count;
