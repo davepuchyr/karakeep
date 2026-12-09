@@ -138,6 +138,10 @@ still holds; this is a branch on `isDual`, not a rewrite of the column logic.
 
 ## 2. Shuffler control
 
+> **Amended 2026-12-09 by `adr/0012`.** The row is enter-only: it opens dual mode and does nothing while dual
+> mode is on. Any top-level nav row (Home, Search, Tags, Highlights, Archive, Wrapped) ends dual mode; tree
+> selection and in-content navigation do not. Read `onSelect={toggleDual}` below as `onSelect={enterDual}`.
+
 **Position.** Directly under *Archive*: between the entry whose `path` is `"/dashboard/archive"`
 (`apps/web/app/dashboard/layout.tsx:87–91`) and the optional *Wrapped* entry (`apps/web/app/dashboard/layout.tsx:93–101`, present
 only when `hasWrapped.data` is truthy). The row's position does **not** depend on whether Wrapped exists — it is
@@ -203,9 +207,10 @@ consumes no layout, and it is the only recurring state marker that survives hove
 new primitives, drop the bar and accept that pressed state is only visible while not hovered — say which in the
 review, do not invent a third variant.
 
-The control never navigates: in the controlled branch `onSelect` fires `toggleDual()` and the element is a
-`<button type="button">` with no `href`; by contrast the default `Link` branch (`:60–71`) would navigate, so the
-row must never be rendered without `onSelect` — that is the one prop the row itself depends on. Layout shift:
+The control never navigates: in the controlled branch `onSelect` fires `enterDual()` (a no-op while dual mode
+is already on, `adr/0012`) and the element is a `<button type="button">` with no `href`; by contrast the default
+`Link` branch (`:60–71`) would navigate, so the row must never be rendered without `onSelect` — that is the one
+prop the row itself depends on. Layout shift:
 below `xl` the `<li>` is `display:none` and Tailwind's `space-y-2` is `> :not([hidden]) ~ :not([hidden])`, so the
 row after it keeps its normal 8px margin and nothing moves. At `xl` and up the row adds 36 + 8 = **44px** of
 height to the nav, which pushes the `extraSections` block (Separator + `AllLists` + `SidebarVersion`) down by

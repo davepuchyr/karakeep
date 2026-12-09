@@ -88,6 +88,7 @@ Consequences, all intended:
 - Both rails show the same global nav. Those rows are route links; in dual mode clicking one navigates
   the route (pane A) exactly as it does in single mode. They are not pane-scoped.
 - Both rails show a Shuffler row bound to the same `usePanesStore`; either one turns dual mode off.
+  *(Amended by `adr/0012`: the Shuffler is enter-only, and any top-level nav row ends dual mode.)*
 - Both rails show `SidebarVersion`. Duplication is deliberate: the layout is a mirror.
 - Tree B stays controlled (`selectedListId` / `onSelectList`) and fold state stays shared
   (`karakeep-open-lists`, requirements §3.3, AC-A10) — unchanged by this ADR.

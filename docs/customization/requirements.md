@@ -84,13 +84,15 @@ Client-only zustand store `apps/web/lib/store/usePanesStore.ts`:
 interface PanesState {
   isDual: boolean;
   secondaryListId: string | null;
-  toggleDual: () => void;            // enabling copies the current list into B
+  enterDual: () => void;             // idempotent; enabling copies the current list into B
+  exitDual: () => void;              // keeps secondaryListId
   setSecondaryListId: (id: string | null) => void;
 }
 ```
 
 No URL parameters. Reload returns to single pane. The **left** pane's selection remains the route
-(`/dashboard/lists/[listId]`) — it is the SSR surface and the only deep-linkable one.
+(`/dashboard/lists/[listId]`) — it is the SSR surface and the only deep-linkable one. Top-level navigation
+ends dual mode; tree selection and in-content navigation do not (`adr/0012`).
 
 ### 3.3 Component reuse and the controlled-selection extension
 
@@ -98,8 +100,10 @@ No URL parameters. Reload returns to single pane. The **left** pane's selection 
 `isNodeOpen` and `isViewingSharedList` from `pathName.includes(id)`. Both gain an **optional controlled
 mode**; the default path preserves today's behaviour exactly:
 
-- `SidebarItem`: optional `active?: boolean` and `onSelect?: () => void`. When `onSelect` is present the row
-  renders a `<button>` instead of a `<Link>` and `active` wins over pathname.
+- `SidebarItem`: optional `active?: boolean`, `onSelect?: () => void`, and `onNavigate?: () => void`. When
+  `onSelect` is present the row renders a `<button>` instead of a `<Link>` and `active` wins over pathname;
+  `onNavigate` fires on an unmodified primary activation of the `<Link>` and is how the top-level rows end
+  dual mode (`adr/0012`).
 - `AllLists`: optional `selectedListId`, `onSelectList`, `isNodeOpen` overrides. Tree B supplies all three.
 - Both sidebars render the same `<AllLists>`; tree B is `<AllLists mode="controlled">`.
 - Fold state stays **shared** through the existing `karakeep-open-lists` key (clone semantics). Live
@@ -168,6 +172,19 @@ Amended by `adr/0006` (symmetric shell):
   1280/1440/1920, light and dark.
 - **AC-A15** After a reload in dual mode the layout is single pane: no right rail, no brand row,
   full-width header.
+
+Amended by `adr/0012` (top-level navigation ends dual mode):
+
+- **AC-A16** In dual mode at ≥1280px, activating Home, Search, Tags, Highlights, Archive (or Wrapped when
+  rendered) in **either** rail returns to single pane: right rail, brand rows and pane B gone, full-width
+  header, route navigated. Holds when the activated row is already the current route.
+- **AC-A17** In dual mode, selecting a list row in tree A navigates pane A and keeps dual mode on; selecting a
+  list row in tree B changes pane B and keeps dual mode on (AC-A1 unchanged).
+- **AC-A18** In dual mode, activating the Shuffler row does nothing: no collapse, no navigation, and pane B's
+  selected list is unchanged. In single pane, activating it enters dual mode and mirrors the routed list.
+- **AC-A19** In-content navigation inside pane A (e.g. a tag chip) does not end dual mode.
+- **AC-A20** A modified activation (⌘/Ctrl/Shift/Alt-click or middle click) on a top-level nav row opens the
+  target without ending dual mode in the current tab.
 
 ---
 
