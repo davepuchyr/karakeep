@@ -434,3 +434,26 @@ Additional acceptance criteria:
 - **AC-C20** Toggling the private reveal still changes the count by the number of private members.
 - **AC-C21** `lists.stats` issues one grouped query regardless of list count (no per-list lookups).
 - **AC-C22** Smart-list counts are unchanged: they remain query results.
+
+### 12.1 Amendment — the archive rule follows the viewer's preference (`adr/0011` amendment, 2026-12-09)
+
+Executing the first amendment exposed four contract gaps: the count was pinned to `archived = false` while
+`archiveDisplayBehaviour` defaults to `show` and the grid honours it; public lists filtered the count but not the
+grid; smart-list counts ignored the setting; and the reveal toggle did not refresh `lists.stats`.
+
+Amended rule: **a list's count is the number of cards its grid renders under the viewer's archive preference.**
+`show` counts the viewer's own archived memberships, `hide` drops them; a collaborator's archived bookmark is
+still presented as live and counted. `lists.stats` stays input-free: the server resolves the setting once and
+feeds one parameterised predicate to both the grouped manual count and every smart list. Public and RSS views
+are always live-only. The per-view `?includeArchived=` toggle is removed from list pages (the setting is the
+single control); tag pages keep it. The reveal toggle invalidates `lists.stats`.
+
+Additional acceptance criteria:
+
+- **AC-C23** Manual list with 2 live + 1 archived: `show` → count 3 and grid 3; `hide` → both 2. Same after a
+  move; collaborator archived rows count for the owner and not for the collaborator.
+- **AC-C24** Public/RSS list (manual or smart) with 2 live + 1 archived: `numItems` 2 and 2 bookmarks.
+- **AC-C25** (restates AC-C22) Smart-list count equals its rendered grid under both settings; the query's own
+  `is:archived` qualifier still applies.
+- **AC-C26** `lists.stats` stays one grouped count query plus one settings lookup, independent of list count.
+- **AC-C27** Private-reveal toggling updates header and sidebar counts without a hard reload.

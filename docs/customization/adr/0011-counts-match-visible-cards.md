@@ -85,3 +85,112 @@ CLI, RSS and mobile consumers with the wrong number.
 - **AC-C20** Toggling the private reveal still changes the count by the number of private members.
 - **AC-C21** `lists.stats` issues one grouped query regardless of list count (no per-list lookups).
 - **AC-C22** Smart-list counts are unchanged: they remain query results.
+
+---
+
+## Amendment — the archive rule follows the viewer, not a constant (2026-12-09, `t_83c28bed`)
+
+Status: accepted. Supersedes **D-1**'s constant `archived = false`; D-2 and D-3 stand with the predicate
+parameterised by the viewer's preference. **AC-C22** is restated as **AC-C25**.
+
+### Why the original rule was incomplete
+
+The premise behind D-1 — "the grid defaults to `archived: false`" — is false. `archiveDisplayBehaviour`
+defaults to `"show"` (`packages/db/schema.ts:82-86`, `apps/web/lib/userSettings.tsx:11`), the setting is
+documented as *"Whether tags and lists include archived bookmarks"* (`apps/web/lib/i18n/locales/en`), and
+`apps/web/app/dashboard/lists/[listId]/page.tsx:51-68` passes `archived: undefined` when the setting is `show`.
+The seed sets `"hide"` for test1/2/3 (`tools/seed-snapshot/src/index.ts:953`), which is why the reported case
+passed while the default configuration still diverges.
+
+Measured after `t_0ecc0894` (a5eafd55), four residual gaps:
+
+| # | Case | Count | Grid | Contract defect |
+|---|---|---|---|---|
+| 1 | Manual list, `archiveDisplayBehaviour = "show"` (the default), 2 live + 1 archived | 2 | 3 | D-1 pinned the count to `archived = false` even though the default view renders archived |
+| 2 | Public list, 2 live + 1 archived | 2 | 3 | `getPublicListContents` filters the count but not `loadMulti` |
+| 3 | Smart list, 4 query results incl. 1 own archived, setting `hide` | 4 | 3 | `SmartList.getSize` has no archive predicate |
+| 4 | Reveal toggle after tagging a member private | 8 (header/sidebar) | 9 | `lists.stats` not invalidated on reveal |
+
+All four are contract gaps, not implementation defects: a5eafd55 implements D-1/D-2/D-3 exactly.
+
+### D-5 — The count follows the viewer's `archiveDisplayBehaviour`
+
+A list's count is the number of memberships its grid renders **under the viewer's archive preference**:
+
+- `show` (default): the count includes the viewer's own archived memberships, because the grid renders them
+  (`archived: undefined`).
+- `hide`: both exclude the viewer's own archived memberships.
+
+Collaborator scoping is unchanged and still matches `buildStateFilter` (`models/bookmarks.ts:519-540`): only
+rows whose `bookmarks.userId = ctx.user.id` are dropped; another user's archived bookmark is presented to the
+viewer as live and therefore counted.
+
+### D-6 — One parameterised predicate, resolved once per request
+
+`List.getSize()` takes an explicit `{ includeArchived: boolean }`. `List.getSizes()` resolves the viewer's
+preference with **one** primary-key lookup on `users` and feeds the same value to the single grouped manual
+query and to every smart list. `lists.stats` keeps taking no input: the preference is server-known state, not a
+per-view argument. AC-C21 is amended to "one grouped count query plus one constant-size settings lookup,
+independent of the number of lists" — never a per-list lookup.
+
+### D-7 — The per-view archived toggle leaves list pages
+
+`?includeArchived=` (`useShowArchived` in `ListOptions`) made the grid view-dependent while `lists.stats` is a
+single global map, so the pair cannot stay equal. Remove the toggle from list pages and drop the search
+parameter from the list page; `archiveDisplayBehaviour` becomes the single control for lists. Tag pages keep
+their toggle: they render no count, so no divergence is possible there.
+
+### D-8 — Public and RSS lists publish live memberships only
+
+`getPublicListContents` must pass `includeArchived: false` to **both** the count and the bookmark query
+(`Bookmark.loadMulti({ archived: false, ... })`), for manual and smart lists alike. An anonymous share has no
+viewer preference, and archiving is the owner's lifecycle state — not content a public URL or RSS token should
+publish. This also makes `numItems` equal the rendered grid by construction.
+
+### D-9 — Smart lists: a query result under the same visibility predicate
+
+`SmartList.getSize()` applies the same archive predicate as the grid: when the viewer hides archived, add
+`archived = false` (own rows only) to the query condition; when the viewer shows archived, add nothing. A query
+that says `is:archived` keeps working under `show`; under `hide` the intersection is empty on both the count and
+the grid, which is consistent. Smart lists remain queries, not membership sets (`adr/0010`).
+
+### D-10 — The reveal toggle invalidates `lists.stats`
+
+`useRevealPrivate.setReveal` must invalidate `lists.stats` after the cookie write, alongside `router.refresh()`.
+The reveal state is an input to the count, so it is part of the query's cache identity. The server count was
+already correct (AC-C20); only the client cache was stale.
+
+### Rejected alternatives
+
+| Option | Why not |
+|---|---|
+| Keep `archived = false` constant and strip the setting from list pages | Contradicts the documented setting ("Show in tags and lists") and silently discards an explicit user preference |
+| Add an `includeArchived` input to `lists.stats` | The sidebar renders one global map; a per-view parameter multiplies query keys and still leaves mobile, CLI and RSS with a wrong default |
+| Count on the client from the loaded page | Already rejected in ADR-0011; breaks pagination, infinite scroll and every non-web consumer |
+| Let public lists keep rendering archived | Exposes the owner's lifecycle state through a share link; the anonymous viewer has no preference to follow |
+| Leave smart lists unfixed and document the mismatch | `lists.stats` would still lie for any smart list containing an archived bookmark whenever the viewer hides archived |
+| Keep the per-page toggle and accept a stale count | That is precisely the defect being fixed |
+
+### Consequences
+
+- With the default `show`, counts include the viewer's own archived memberships again; with `hide` (the seed),
+  the operator's original over-count stays fixed. The count is correct in both configurations.
+- `lists.stats` gains one constant-size lookup (the viewer's setting); the grouped count is still one query.
+- The list page no longer honours `?includeArchived=`; the setting is the only control and existing links with
+  the parameter become inert.
+- Public and RSS list views never include archived bookmarks.
+- Smart-list counts move with the archive setting, like manual lists.
+- No schema change, no migration, no change to privacy or collaborator semantics.
+
+### Acceptance criteria (added to §12)
+
+- **AC-C23** For a manual list with 2 live + 1 archived membership: `archiveDisplayBehaviour = "show"` →
+  `lists.stats` = 3 and the grid renders 3; `"hide"` → both 2. Holds for the list owner and after a move; a
+  collaborator's archived bookmark still counts for the owner and not for the collaborator.
+- **AC-C24** A public/RSS list (manual or smart) holding 2 live + 1 archived returns `numItems` = 2 and exactly
+  2 bookmarks.
+- **AC-C25** (restates AC-C22) A smart list's count equals the cards its grid renders under both settings:
+  `show` → query results including the viewer's archived; `hide` → the same query minus the viewer's archived.
+- **AC-C26** `lists.stats` remains one grouped count query plus one settings lookup for any number of lists
+  (amends AC-C21).
+- **AC-C27** Toggling the private reveal updates header and sidebar counts without a hard reload.
