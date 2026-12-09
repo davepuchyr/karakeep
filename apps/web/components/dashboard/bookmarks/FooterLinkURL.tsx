@@ -28,6 +28,7 @@ export default function FooterLinkURL({ url }: { url: string | null }) {
           href={url}
           target="_blank"
           rel="noreferrer"
+          draggable={false}
           // A card's tab stops are its title and its menu
           tabIndex={-1}
         >

@@ -70,6 +70,14 @@ export const TagPill = React.memo(function TagPill({
   const pill = (
     <div
       className="group relative flex"
+      // A card's whole surface is a drag source (adr/0008). Cancelling the
+      // native drag here keeps the merge gesture (react-draggable, pointer
+      // events) from running in parallel with a bookmark drag.
+      draggable
+      onDragStart={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
       onMouseOver={handleMouseOver}
       onFocus={handleMouseOver}
       onMouseOut={handleMouseOut}

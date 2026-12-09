@@ -52,7 +52,12 @@ function LinkTitle({ bookmark }: { bookmark: ZBookmarkTypeLink }) {
   const { onClickUrl, urlTarget } = useOnClickUrl(bookmark);
   const parsedUrl = new URL(bookmark.content.url);
   return (
-    <Link href={onClickUrl} target={urlTarget} rel="noreferrer">
+    <Link
+      href={onClickUrl}
+      target={urlTarget}
+      rel="noreferrer"
+      draggable={false}
+    >
       {getBookmarkDisplayTitle(bookmark) ?? parsedUrl.host}
     </Link>
   );
@@ -75,6 +80,7 @@ function LinkImage({
         href={onClickUrl}
         target={urlTarget}
         rel="noreferrer"
+        draggable={false}
         // The title right below goes to the same place
         tabIndex={-1}
         aria-hidden
@@ -96,7 +102,15 @@ function LinkImage({
 
   let img: React.ReactNode = null;
   if (isBookmarkStillCrawling(bookmark)) {
-    img = <Image className={className} alt="" fill src="/blur.avif" />;
+    img = (
+      <Image
+        className={className}
+        alt=""
+        fill
+        src="/blur.avif"
+        draggable={false}
+      />
+    );
   } else if (imageDetails) {
     img = (
       <CardImage
@@ -113,6 +127,7 @@ function LinkImage({
       href={onClickUrl}
       target={urlTarget}
       rel="noreferrer"
+      draggable={false}
       // The title right below goes to the same place
       tabIndex={-1}
       aria-hidden

@@ -94,6 +94,7 @@ function ClampedNote({
             href={previewUrl}
             // The title link, or o/Enter, are the keyboard's way to the preview
             tabIndex={-1}
+            draggable={false}
             className="pointer-events-auto flex min-h-8 items-end rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 [@media(pointer:coarse)]:min-h-11"
           >
             {t("actions.read_note")}
@@ -126,11 +127,13 @@ export default function TextCard({
           href={`/dashboard/preview/${bookmark.id}`}
           tabIndex={-1}
           aria-hidden
+          draggable={false}
         >
           <Image
             alt="card banner"
             fill={true}
             unoptimized
+            draggable={false}
             className={cn("flex-1 dark:brightness-95", className)}
             src={getAssetUrl(banner.id)}
           />
@@ -142,7 +145,7 @@ export default function TextCard({
       <BookmarkLayoutAdaptingCard
         title={
           bookmark.title ? (
-            <Link href={`/dashboard/preview/${bookmark.id}`}>
+            <Link href={`/dashboard/preview/${bookmark.id}`} draggable={false}>
               {bookmark.title}
             </Link>
           ) : undefined
@@ -156,6 +159,7 @@ export default function TextCard({
           >
             <BookmarkMarkdownComponent
               readOnly={true}
+              disableNativeDrag={true}
               className={cn(
                 "prose-sm prose-headings:my-1 prose-headings:text-sm prose-headings:font-medium prose-p:my-1 prose-code:before:content-none prose-code:after:content-none prose-pre:whitespace-pre-wrap",
                 !hasVisibleTitle && FIRST_LINE_AS_TITLE_CLASS,
@@ -186,6 +190,7 @@ export default function TextCard({
                 href={`/dashboard/preview/${bookmark.id}`}
                 tabIndex={-1}
                 aria-hidden
+                draggable={false}
                 className="flex size-full items-center justify-center bg-muted text-muted-foreground"
               >
                 <NotebookPen className="size-4" />
