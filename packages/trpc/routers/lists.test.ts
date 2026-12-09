@@ -674,6 +674,57 @@ describe("counts match the cards the grid renders (ADR-0011)", () => {
     expect(publicList.numItems).toBe(2);
   });
 
+  test<CustomTestContext>("a collaborative list counts each viewer's own archived state", async ({
+    apiCallers,
+  }) => {
+    const [ownerApi, editorApi] = apiCallers;
+    const list = await ownerApi.lists.create({
+      name: "Shared List",
+      type: "manual",
+      icon: "📚",
+    });
+    await shareList(ownerApi, editorApi, list.id, "editor");
+
+    const ownerBookmarks = [
+      await createTestBookmark(ownerApi),
+      await createTestBookmark(ownerApi),
+    ];
+    const editorBookmark = await createTestBookmark(editorApi);
+    for (const bookmarkId of ownerBookmarks) {
+      await ownerApi.lists.addToList({ listId: list.id, bookmarkId });
+    }
+    await editorApi.lists.addToList({
+      listId: list.id,
+      bookmarkId: editorBookmark,
+    });
+
+    // The collaborator archives a bookmark it owns. A collaborative list
+    // presents other users' archived bookmarks as not archived, so the owner
+    // still renders it; each viewer's count must match their own grid.
+    await editorApi.bookmarks.updateBookmark({
+      bookmarkId: editorBookmark,
+      archived: true,
+    });
+
+    const ownerGrid = await ownerApi.bookmarks.getBookmarks({
+      listId: list.id,
+      archived: false,
+    });
+    expect(ownerGrid.bookmarks).toHaveLength(3);
+    expect((await ownerApi.lists.stats()).stats.get(list.id)).toBe(
+      ownerGrid.bookmarks.length,
+    );
+
+    const editorGrid = await editorApi.bookmarks.getBookmarks({
+      listId: list.id,
+      archived: false,
+    });
+    expect(editorGrid.bookmarks).toHaveLength(2);
+    expect((await editorApi.lists.stats()).stats.get(list.id)).toBe(
+      editorGrid.bookmarks.length,
+    );
+  });
+
   test<CustomTestContext>("private members count only when revealed", async ({
     apiCallers,
     db,

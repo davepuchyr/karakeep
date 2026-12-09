@@ -68,8 +68,13 @@ function shouldHidePrivateBookmarks(ctx: AuthedContext): boolean {
 /**
  * ADR-0011: the membership predicate shared by both manual-list count paths.
  * archived rows are still memberships; the grid never renders them, so the
- * count must not see them either (ADR-0011 D-1/D-2). The privacy branch is the
- * pre-existing rule, moved here unchanged.
+ * count must not see them either (ADR-0011 D-1/D-2).
+ *
+ * The exclusion is scoped to the viewer's own bookmarks: a collaborative list
+ * presents other users' archived bookmarks as not archived (Bookmark.asZBookmark
+ * / buildStateFilter), so the grid does render them and the count must too.
+ *
+ * The privacy branch is the pre-existing rule, moved here unchanged.
  */
 function visibleMembershipCondition(ctx: AuthedContext) {
   return and(
@@ -81,7 +86,9 @@ function visibleMembershipCondition(ctx: AuthedContext) {
       ctx.db
         .select({ id: bookmarks.id })
         .from(bookmarks)
-        .where(eq(bookmarks.archived, true)),
+        .where(
+          and(eq(bookmarks.archived, true), eq(bookmarks.userId, ctx.user.id)),
+        ),
     ),
   );
 }
