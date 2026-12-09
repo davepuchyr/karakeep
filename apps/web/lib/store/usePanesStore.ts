@@ -4,7 +4,8 @@ import { create } from "zustand";
 interface PanesState {
   isDual: boolean;
   secondaryListId: string | null;
-  toggleDual: () => void;
+  enterDual: () => void;
+  exitDual: () => void;
   setSecondaryListId: (id: string | null) => void;
 }
 
@@ -30,14 +31,19 @@ export const usePanesStore = create<PanesState>((set) => ({
   isDual: false,
   secondaryListId: null,
 
-  toggleDual: () =>
+  // Enter-only (ADR-0012 D-3). Returning the state object itself is a true
+  // no-op: zustand compares by reference, so pane B is never re-mirrored.
+  enterDual: () =>
     set((state) => {
       if (state.isDual) {
-        return { isDual: false };
+        return state;
       }
       // Mirror-on-enable: pane B starts as a clone of the routed list.
       return { isDual: true, secondaryListId: getRoutedListId() };
     }),
+
+  // Leaving keeps `secondaryListId` around (ADR-0012 D-5, existing contract).
+  exitDual: () => set({ isDual: false }),
 
   setSecondaryListId: (secondaryListId) => set({ secondaryListId }),
 }));

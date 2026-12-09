@@ -18,6 +18,7 @@ export default function SidebarItem({
   matchSubPaths = false,
   active,
   onSelect,
+  onNavigate,
   onDrop,
   onDragOver,
   onDragEnter,
@@ -41,6 +42,12 @@ export default function SidebarItem({
    * the row keeps the same styling and the drop handlers below.
    */
   onSelect?: () => void;
+  /**
+   * Fired from the `<Link>` branch on an unmodified primary activation only
+   * (left button, no meta/ctrl/shift/alt). Modified clicks open the target
+   * elsewhere and must not affect the current tab (ADR-0012 D-4).
+   */
+  onNavigate?: () => void;
   onDrop?: React.DragEventHandler;
   onDragOver?: React.DragEventHandler;
   onDragEnter?: React.DragEventHandler;
@@ -84,6 +91,18 @@ export default function SidebarItem({
         ) : (
           <Link
             href={path}
+            onClick={(e) => {
+              if (
+                onNavigate &&
+                e.button === 0 &&
+                !e.metaKey &&
+                !e.ctrlKey &&
+                !e.shiftKey &&
+                !e.altKey
+              ) {
+                onNavigate();
+              }
+            }}
             className={cn(
               "flex min-w-0 flex-1 items-center gap-x-2 rounded-[inherit] px-3 py-2",
               linkClassName,
