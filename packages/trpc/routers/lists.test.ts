@@ -9,7 +9,7 @@ import {
 import { bookmarkLists } from "@karakeep/db/schema";
 import { zNewBookmarkListSchema } from "@karakeep/shared/types/lists";
 
-import type { APICallerType, CustomTestContext } from "../testUtils";
+import type { APICallerType, CustomTestContext, TestDB } from "../testUtils";
 import { defaultBeforeEach } from "../testUtils";
 
 async function createTestBookmark(api: APICallerType) {
@@ -39,6 +39,32 @@ async function shareList(
 async function getRuleByName(api: APICallerType, name: string) {
   const { rules } = await api.rules.list();
   return rules.find((rule) => rule.name === name);
+}
+
+/**
+ * A caller carrying the web-only privacy preference (ADR-0003). `getApiCaller`
+ * leaves `userPrefs` unset, which is the API-key behaviour; the reveal toggle
+ * tests need the web sidebar's visibility setting.
+ */
+async function getPrivacyCaller(
+  db: TestDB,
+  user: { id: string; email?: string | null },
+  showPrivate: boolean,
+) {
+  // Imported lazily so the router graph is evaluated after the queue mocks in
+  // `defaultBeforeEach` are registered (a top-level import would load it first
+  // and reach the real queue plugin).
+  const [{ createCallerFactory }, { appRouter }] = await Promise.all([
+    import("../index"),
+    import("../routers/_app"),
+  ]);
+  return createCallerFactory(appRouter)({
+    user: { id: user.id, email: user.email ?? undefined, role: "user" },
+    auth: { type: "session" },
+    db,
+    req: { ip: null },
+    userPrefs: { showPrivate },
+  });
 }
 
 beforeEach<CustomTestContext>(defaultBeforeEach(true));
@@ -584,6 +610,117 @@ describe("Lists Routes", () => {
 
     const stats = await api.stats();
     expect(stats.stats.get(createdList.id)).toBeGreaterThan(0);
+  });
+});
+
+describe("counts match the cards the grid renders (ADR-0011)", () => {
+  async function createMixedList(apiCallers: APICallerType[]) {
+    const api = apiCallers[0];
+    const list = await api.lists.create({
+      name: "Mixed List",
+      type: "manual",
+      icon: "📚",
+    });
+    const live = [await createTestBookmark(api), await createTestBookmark(api)];
+    const archived = await createTestBookmark(api);
+    for (const bookmarkId of [...live, archived]) {
+      await api.lists.addToList({ listId: list.id, bookmarkId });
+    }
+    await api.bookmarks.updateBookmark({
+      bookmarkId: archived,
+      archived: true,
+    });
+    return { api, list, live, archived };
+  }
+
+  test<CustomTestContext>("an archived member is not counted", async ({
+    apiCallers,
+  }) => {
+    const { api, list } = await createMixedList(apiCallers);
+
+    const { stats } = await api.lists.stats();
+    expect(stats.get(list.id)).toBe(2);
+
+    // The grid asks for `archived: false` (the list page's default), and the
+    // count must match what it renders.
+    const { bookmarks } = await api.bookmarks.getBookmarks({
+      listId: list.id,
+      archived: false,
+    });
+    expect(bookmarks).toHaveLength(2);
+  });
+
+  test<CustomTestContext>("removing the only archived member keeps the count", async ({
+    apiCallers,
+  }) => {
+    const { api, list, archived } = await createMixedList(apiCallers);
+
+    await api.lists.removeFromList({ listId: list.id, bookmarkId: archived });
+
+    const { stats } = await api.lists.stats();
+    expect(stats.get(list.id)).toBe(2);
+  });
+
+  test<CustomTestContext>("the public list path also hides archived members", async ({
+    apiCallers,
+  }) => {
+    // Exercises ManualList.getSize() (the per-list count path), not the bulk
+    // grouped query behind lists.stats.
+    const { api, list } = await createMixedList(apiCallers);
+    await api.lists.edit({ listId: list.id, public: true });
+
+    const { list: publicList } =
+      await api.publicBookmarks.getPublicBookmarksInList({ listId: list.id });
+    expect(publicList.numItems).toBe(2);
+  });
+
+  test<CustomTestContext>("private members count only when revealed", async ({
+    apiCallers,
+    db,
+  }) => {
+    const api = apiCallers[0];
+    const me = await api.users.whoami();
+    const list = await api.lists.create({
+      name: "Privacy List",
+      type: "manual",
+      icon: "📚",
+    });
+    const plain = await createTestBookmark(api);
+    const secret = await createTestBookmark(api);
+    for (const bookmarkId of [plain, secret]) {
+      await api.lists.addToList({ listId: list.id, bookmarkId });
+    }
+    await api.bookmarks.updateTags({
+      bookmarkId: secret,
+      attach: [{ tagName: "private" }],
+      detach: [],
+    });
+
+    const hiddenCaller = await getPrivacyCaller(db, me, false);
+    expect((await hiddenCaller.lists.stats()).stats.get(list.id)).toBe(1);
+
+    const revealedCaller = await getPrivacyCaller(db, me, true);
+    expect((await revealedCaller.lists.stats()).stats.get(list.id)).toBe(2);
+  });
+
+  test<CustomTestContext>("smart list counts are unchanged", async ({
+    apiCallers,
+  }) => {
+    const api = apiCallers[0];
+    const bookmark = await createTestBookmark(api);
+    await api.bookmarks.updateBookmark({
+      bookmarkId: bookmark,
+      archived: true,
+    });
+    const smartList = await api.lists.create({
+      name: "Archived",
+      type: "smart",
+      icon: "📦",
+      query: "is:archived",
+    });
+
+    const { stats } = await api.lists.stats();
+    expect(stats.get(smartList.id)).toBe(1);
   });
 });
 
