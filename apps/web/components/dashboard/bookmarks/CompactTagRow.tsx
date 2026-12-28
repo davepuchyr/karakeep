@@ -166,7 +166,8 @@ export default function CompactTagRow({ bookmark }: { bookmark: ZBookmark }) {
       const gaps = Math.max(0, inFlowChildren.length - 1) * gap;
       const available = contentWidth - fixedWidth - gaps;
       if (available <= 0) {
-        setVisibleCount(0);
+        // Nothing fits, not even the `+N` chip: render nothing.
+        setVisibleCount(-1);
         return;
       }
 
@@ -181,7 +182,7 @@ export default function CompactTagRow({ bookmark }: { bookmark: ZBookmark }) {
       };
 
       const total = tagWidths.length;
-      let chosen = 0;
+      let chosen = -1;
       for (let k = total; k >= 0; k--) {
         // D4: sum of chip widths + k × 4px gap, plus the +N chip and its
         // 4px lead-in whenever some tags are hidden.
@@ -354,7 +355,9 @@ export default function CompactTagRow({ bookmark }: { bookmark: ZBookmark }) {
 
   const totalTags = bookmark.tags.length;
   const shownCount =
-    visibleCount === null ? 0 : Math.min(visibleCount, totalTags);
+    visibleCount === null || visibleCount < 0
+      ? 0
+      : Math.min(visibleCount, totalTags);
   const visibleTags = bookmark.tags.slice(0, shownCount);
   const hiddenTags = bookmark.tags.slice(shownCount);
   const hiddenCount = hiddenTags.length;
@@ -362,7 +365,7 @@ export default function CompactTagRow({ bookmark }: { bookmark: ZBookmark }) {
 
   return (
     <div ref={rootRef} className="flex min-w-0 items-center gap-1">
-      {visibleCount !== null && (
+      {visibleCount !== null && visibleCount >= 0 && (
         <>
           {visibleTags.length > 0 && (
             <TagList bookmark={{ ...bookmark, tags: visibleTags }} />

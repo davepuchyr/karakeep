@@ -16,6 +16,7 @@ import { useBulkEditEnabled } from "@/lib/bulkEditContext";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
 import { isPrivateBookmark } from "@/lib/privacy";
+import { useDualLayout } from "@/lib/store/usePanesStore";
 import {
   bookmarkLayoutSwitch,
   useBookmarkDisplaySettings,
@@ -783,6 +784,9 @@ function CompactView({
   const { showTitle, showTags } = useBookmarkDisplaySettings();
   const isBulkEditEnabled = useBulkEditEnabled();
   const { onDragStart } = useBookmarkDragSource(bookmark);
+  // CompactView only renders for the compact layout, so dual mode alone picks
+  // the dual-pane compact variant.
+  const isDualCompact = useDualLayout();
 
   return (
     <div
@@ -791,6 +795,7 @@ function CompactView({
         className,
       )}
       data-bookmark-index={bookmarkIndex}
+      data-dual-compact={isDualCompact ? "true" : undefined}
       draggable={!isBulkEditEnabled}
       onDragStart={onDragStart}
     >
@@ -831,7 +836,13 @@ function CompactView({
       )}
       <CompactRowActions bookmark={bookmark} />
       {showTags && bookmark.tags.length > 0 && (
-        <div className="hidden min-w-0 shrink items-center gap-1 whitespace-nowrap [@container_(min-width:52rem)]:flex">
+        <div
+          className={
+            isDualCompact
+              ? "flex min-w-0 shrink items-center gap-1 overflow-hidden whitespace-nowrap"
+              : "hidden min-w-0 shrink items-center gap-1 whitespace-nowrap [@container_(min-width:52rem)]:flex"
+          }
+        >
           <CompactTagRow bookmark={bookmark} />
         </div>
       )}
@@ -844,15 +855,17 @@ function CompactView({
         {footer}
       </div>
       {/* The widest it gets is "Sep 28, 2025". Fixed, so the rows' columns line up. */}
-      <span
-        suppressHydrationWarning
-        className={cn(
-          "hidden w-[5.5rem] shrink-0 text-right tabular-nums sm:block",
-          CARD_META_CLASS,
-        )}
-      >
-        <BookmarkFormattedCreatedAt createdAt={bookmark.createdAt} />
-      </span>
+      {!isDualCompact && (
+        <span
+          suppressHydrationWarning
+          className={cn(
+            "hidden w-[5.5rem] shrink-0 text-right tabular-nums sm:block",
+            CARD_META_CLASS,
+          )}
+        >
+          <BookmarkFormattedCreatedAt createdAt={bookmark.createdAt} />
+        </span>
+      )}
       <div
         className={cn(
           "relative flex shrink-0 items-center",
