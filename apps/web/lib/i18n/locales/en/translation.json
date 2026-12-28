@@ -1298,6 +1298,8 @@
     "color": "Colour",
     "color_in_use": "Colour already in use",
     "no_color": "No colour",
+    "more_tags_one": "{{count}} more tag",
+    "more_tags_other": "{{count}} more tags",
     "items_count": "{{count}} items",
     "attached_by_you": "{{count}} by you",
     "attached_by_ai": "{{count}} by AI",
