@@ -1296,6 +1296,7 @@
     "edit_tag": "Edit tag",
     "tag_color": "Tag colour",
     "color": "Colour",
+    "color_in_use": "Colour already in use",
     "no_color": "No colour",
     "items_count": "{{count}} items",
     "attached_by_you": "{{count}} by you",

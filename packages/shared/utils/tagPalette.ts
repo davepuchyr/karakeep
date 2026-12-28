@@ -631,8 +631,14 @@ export function tagPaletteEntry(
 
 /**
  * FNV-1a (32-bit) hash over the normalized tag name, mapped to a palette index.
+ * With `taken` (lower-case `#rrggbb` values), probes forward from the hashed
+ * index for the first free entry, falling back to the hashed colour when the
+ * whole palette is taken.
  */
-export function suggestTagColor(name: string): string {
+export function suggestTagColor(
+  name: string,
+  taken?: ReadonlySet<string>,
+): string {
   const normalized = normalizeTagName(name).toLowerCase();
   let hash = 0x811c9dc5;
   for (let i = 0; i < normalized.length; i++) {
@@ -640,5 +646,13 @@ export function suggestTagColor(name: string): string {
     hash = Math.imul(hash, 0x01000193);
   }
   const index = (hash >>> 0) % TAG_PALETTE.length;
+  if (taken) {
+    for (let k = 0; k < TAG_PALETTE.length; k++) {
+      const candidate = TAG_PALETTE[(index + k) % TAG_PALETTE.length].bg;
+      if (!taken.has(candidate)) {
+        return candidate;
+      }
+    }
+  }
   return TAG_PALETTE[index].bg;
 }

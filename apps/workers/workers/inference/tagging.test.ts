@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { DB } from "@karakeep/db";
@@ -64,5 +64,35 @@ describe("AI tagging tag colours", () => {
     expect(tag!.color).toBe(suggestTagColor("ai-coloured-tag"));
     expect(tag!.color).not.toBeNull();
     expect(TAG_PALETTE.some((entry) => entry.bg === tag!.color)).toBe(true);
+  });
+
+  test("newly created AI tags skip a colour already in use for the user", async () => {
+    const [user] = await db
+      .insert(users)
+      .values({ name: "Test", email: "ai-colour-skip@test.com" })
+      .returning();
+    const [bookmark] = await db
+      .insert(bookmarks)
+      .values({
+        userId: user.id,
+        type: BookmarkTypes.LINK,
+        title: "AI colour skip test",
+      })
+      .returning();
+
+    await db.insert(bookmarkTags).values({
+      name: "books",
+      color: "#a6b86e",
+      userId: user.id,
+    });
+
+    await connectTags(bookmark.id, ["ai"], user.id);
+
+    const tag = await db.query.bookmarkTags.findFirst({
+      where: and(eq(bookmarkTags.userId, user.id), eq(bookmarkTags.name, "ai")),
+    });
+
+    expect(tag).toBeDefined();
+    expect(tag!.color).toBe(TAG_PALETTE[212].bg);
   });
 });

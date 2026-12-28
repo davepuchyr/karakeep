@@ -32,7 +32,10 @@ import { Plus } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { useCreateTag } from "@karakeep/shared-react/hooks/tags";
+import {
+  useCreateTag,
+  useTagUsedColors,
+} from "@karakeep/shared-react/hooks/tags";
 import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 
 const formSchema = z.object({
@@ -43,6 +46,7 @@ export function CreateTagModal() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const colorLabelId = useId();
+  const { usedColors } = useTagUsedColors({ enabled: open });
   const [color, setColor] = useState(() => suggestTagColor(""));
   const [picked, setPicked] = useState(false);
 
@@ -57,13 +61,13 @@ export function CreateTagModal() {
 
   useEffect(() => {
     if (!picked) {
-      setColor(suggestTagColor(nameValue ?? ""));
+      setColor(suggestTagColor(nameValue ?? "", usedColors));
     }
-  }, [nameValue, picked]);
+  }, [nameValue, picked, usedColors]);
 
   const resetColorState = () => {
     setPicked(false);
-    setColor(suggestTagColor(""));
+    setColor(suggestTagColor("", usedColors));
   };
 
   const { mutate: createTag, isPending } = useCreateTag({
@@ -165,6 +169,7 @@ export function CreateTagModal() {
                   }}
                   includeNoColor={false}
                   labelId={colorLabelId}
+                  disabledColors={usedColors}
                 />
               </div>
             </DialogBody>

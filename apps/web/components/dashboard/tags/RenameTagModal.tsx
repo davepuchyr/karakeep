@@ -29,7 +29,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { useUpdateTag } from "@karakeep/shared-react/hooks/tags";
+import {
+  useUpdateTag,
+  useTagUsedColors,
+} from "@karakeep/shared-react/hooks/tags";
 
 const formSchema = z.object({
   name: z.string().trim().min(1, "Tag name is required"),
@@ -46,7 +49,13 @@ export function RenameTagModal({
 }) {
   const { t } = useTranslation();
   const colorLabelId = useId();
+  const { usedColors } = useTagUsedColors({ enabled: open });
   const [color, setColor] = useState<string | null>(tag.color ?? null);
+  const disabledColors = new Set(
+    Array.from(usedColors).filter(
+      (color) => color !== tag.color?.toLowerCase(),
+    ),
+  );
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -125,6 +134,7 @@ export function RenameTagModal({
                   onChange={setColor}
                   includeNoColor={true}
                   labelId={colorLabelId}
+                  disabledColors={disabledColors}
                 />
               </div>
             </DialogBody>

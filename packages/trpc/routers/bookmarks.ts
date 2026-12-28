@@ -1,5 +1,5 @@
 import { experimental_trpcMiddleware, TRPCError } from "@trpc/server";
-import { and, eq, gt, gte, inArray, lt, or } from "drizzle-orm";
+import { and, eq, gt, gte, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -1380,14 +1380,33 @@ export const bookmarksAppRouter = router({
           .filter((n) => n.length > 0); // drop empty results
 
         if (toAddTagNames.length > 0) {
+          const takenColors = new Set(
+            (
+              await ctx.db
+                .selectDistinct({
+                  color: sql<string>`lower(${bookmarkTags.color})`.as("color"),
+                })
+                .from(bookmarkTags)
+                .where(
+                  and(
+                    eq(bookmarkTags.userId, ctx.user.id),
+                    isNotNull(bookmarkTags.color),
+                  ),
+                )
+            ).map((row) => row.color),
+          );
           await ctx.db
             .insert(bookmarkTags)
             .values(
-              toAddTagNames.map((name) => ({
-                name,
-                color: suggestTagColor(name),
-                userId: ctx.user.id,
-              })),
+              toAddTagNames.map((name) => {
+                const color = suggestTagColor(name, takenColors);
+                takenColors.add(color);
+                return {
+                  name,
+                  color,
+                  userId: ctx.user.id,
+                };
+              }),
             )
             .onConflictDoNothing();
         }

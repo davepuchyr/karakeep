@@ -23,6 +23,7 @@ import { Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 
 import type { ZBookmarkTags } from "@karakeep/shared/types/tags";
 import { useTRPC } from "@karakeep/shared-react/trpc";
+import { useTagUsedColors } from "@karakeep/shared-react/hooks/tags";
 import { normalizeTagName } from "@karakeep/shared/utils/tag";
 import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 
@@ -70,6 +71,9 @@ export function TagsEditor({
   const [open, setOpen] = React.useState(false);
   const [inputValue, setInputValue] = React.useState("");
   const [attachedTags, setOptimisticTags] = useState<ZBookmarkTags[]>(_tags);
+  const { usedColors, isLoaded: usedColorsLoaded } = useTagUsedColors({
+    enabled: open,
+  });
   const optimisticTags = addOnly ? [] : attachedTags;
   const tempIdCounter = React.useRef(0);
   const hasInitializedRef = React.useRef(_tags.length > 0);
@@ -273,7 +277,9 @@ export function TagsEditor({
           {
             id: tempId,
             name,
-            color: suggestTagColor(name),
+            color: usedColorsLoaded
+              ? suggestTagColor(name, usedColors)
+              : suggestTagColor(name),
             attachedBy: "human" as const,
           },
         ]);
