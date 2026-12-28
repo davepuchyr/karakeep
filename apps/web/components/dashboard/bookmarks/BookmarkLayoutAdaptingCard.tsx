@@ -779,14 +779,14 @@ function CompactView({
   bookmarkIndex,
 }: Props) {
   const { t } = useTranslation();
-  const { showTitle } = useBookmarkDisplaySettings();
+  const { showTitle, showTags } = useBookmarkDisplaySettings();
   const isBulkEditEnabled = useBulkEditEnabled();
   const { onDragStart } = useBookmarkDragSource(bookmark);
 
   return (
     <div
       className={cn(
-        "group relative isolate flex min-h-10 items-center gap-2 pl-3 pr-1 text-sm transition-colors focus-within:bg-accent/50 hover:bg-accent/50 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11",
+        "group relative isolate flex min-h-10 items-center gap-2 pl-3 pr-1 text-sm transition-colors [container-type:inline-size] focus-within:bg-accent/50 hover:bg-accent/50 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11",
         className,
       )}
       data-bookmark-index={bookmarkIndex}
@@ -829,6 +829,11 @@ function CompactView({
         />
       )}
       <CompactRowActions bookmark={bookmark} />
+      {showTags && bookmark.tags.length > 0 && (
+        <div className="hidden min-w-0 shrink items-center gap-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_left,transparent,black_1.5rem)] [@container_(min-width:52rem)]:flex">
+          <TagList bookmark={bookmark} />
+        </div>
+      )}
       <div
         className={cn(
           "hidden min-w-0 max-w-[20%] shrink-0 items-center gap-1.5 whitespace-nowrap sm:flex lg:max-w-[30%]",
