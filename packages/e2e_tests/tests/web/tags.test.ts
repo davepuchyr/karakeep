@@ -224,8 +224,8 @@ it(
     await goto(page, `/dashboard/tags/${draft!.id}`);
 
     await openTagOptions(page, "draft");
-    await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Rename tag" });
+    await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit tag" });
     await expect(dialog.getByLabel("Tag name")).toHaveValue("draft");
     await dialog.getByLabel("Tag name").fill("published");
     await dialog.getByRole("button", { name: "Save", exact: true }).click();
