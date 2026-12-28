@@ -1,9 +1,11 @@
 # Tag colour picker and coloured pills — visual spec v1
 
-Status: design artifact for review · Date: 2026-12-28
-Governing contract: [`docs/customization/adr/0013-tag-colour.md`](../adr/0013-tag-colour.md) +
-[`docs/customization/requirements.md`](../requirements.md) §13 + kanban record `t_ef986066` (D1–D9, contract,
-acceptance). Line numbers refer to the tree at `f33a2a23`.
+Status: design artifact for review · Date: 2026-12-28 · Amendment 1 (duplicate colours): 2026-12-28
+Governing contract: [`docs/customization/adr/0013-tag-colour.md`](../adr/0013-tag-colour.md) (incl. Amendment —
+duplicate colours) + [`docs/customization/requirements.md`](../requirements.md) §13 (incl. AC-E8) + kanban record
+`t_ef986066` (D1–D9, contract, acceptance) + amendment record `t_ca59b036` (D2, D7, D8, D10; Contract → "Web
+picker"). Line numbers refer to the tree at `f33a2a23`; references added by amendment 1 (§1, §2.4.1, §2.5, §6)
+were verified at `1fbf8734`.
 Scope: `apps/web` presentation only, plus the presentation of the shared palette (`TAG_PALETTE`) in the picker.
 This document writes **no code** and re-decides nothing in D1/D2/D7/D9: storage, palette contents, suggestion
 hash and API shape belong to the record. Every class below either exists in the tree today or is named here so
@@ -24,6 +26,7 @@ Measurement basis (each fact verified in the tree at `f33a2a23`):
 | Dialog shell width | `w-[calc(100%-2rem)]`, cap `480px` (`size="sm"`) or `640px` (`size="lg"`) | `apps/web/components/ui/dialog.tsx:100-106` |
 | Dialog padding | `p-6` = 24px all sides, so the inner content box is `width − 48` | `dialog.tsx:100` |
 | `DialogBody` | `-mx-6 px-6` → same inner width as the shell; it is the one scrolling region | `dialog.tsx:147-160` |
+| Dialog surface | `bg-popover` = `#ffffff` light / `#161616` dark (the surface every picker contrast number is measured against) | `apps/web/components/ui/dialog.tsx:100`, `globals.css:15,49` |
 | Dialog breakpoint | Tailwind `sm` = 640px (default theme) | `tooling/tailwind/base.ts` |
 | Theme tokens (light) | bg `#ffffff`, fg `#020817`, secondary/muted/accent `#f1f5f9`, muted-fg `#4c5b70`, border `#e2e8f0`, ring `#94a3b8` | `tooling/tailwind/globals.css:6-38` |
 | Theme tokens (dark) | bg `#030303`, fg `#f5f5f5`, card `#121212`, popover `#161616`, secondary `#1b1b1b`, muted `#1a1a1a`, accent `#1c1c1c`, muted-fg `#a8a8a8`, border `#1b1b1b`, ring `#3268f1` | `globals.css:40-70` |
@@ -50,6 +53,12 @@ Measurement basis (each fact verified in the tree at `f33a2a23`):
 | D3 — picker grid geometry, dialog width arithmetic at 1280 and 390 | §2.1–§2.2 |
 | D4 — five surface treatments + selected `MultiTagSelector` over a colour | §3 |
 | Copy — exact English labels for picker and "No colour" | §5 |
+| AC-E8 (amendment `1fbf8734`) — no duplicate colours from any automatic path | §1 (`disabledColors`), §2.4.1, §2.5, §6.1–§6.2 |
+| D2 — picker disables in-use swatches, keeps the grid cell and the hex `aria-label` | §1, §2.4.1 |
+| D3 — the editing tag's own colour is never disabled; selection never disabled | §2.4.1, §6.1–§6.2 |
+| D7 — keyboard skips disabled swatches (arrows, Home/End, Tab, all-disabled case) | §2.5 |
+| D8 — disabled resting treatment, measured contrast, accessible announcement | §2.4.1, §4.2, §4.5, §5 |
+| Acceptance 6 — picker jsdom test (disabled attribute, arrow/Home/End/Tab behaviour) | §2.4.1, §2.5, §7 |
 
 ---
 
@@ -63,9 +72,17 @@ props: {
   onChange: (value: string | null) => void;
   includeNoColor?: boolean;             // edit dialog only; default false
   labelId?: string;                     // id of the visible "Tag colour" label
+  disabledColors?: ReadonlySet<string>; // amendment 1; default empty set
 }
 ```
 
+- `disabledColors` (amendment 1; record D2/D8/Governing contract "Web picker"): the set of colours already held
+  by the signed-in user's other tags, as lower-case `#rrggbb` strings. A palette swatch is **disabled** when
+  `disabledColors.has(entry.bg.toLowerCase()) && entry.bg !== value` — matching is by colour string, not by
+  palette index, and the currently selected swatch (`value`) is never disabled (D3). "No colour" (`null`) is
+  never disabled. Default is an empty set: every caller that omits the prop, and either dialog while the
+  used-colours query is loading or has failed, renders today's fully enabled grid (fail-open, D6). A disabled
+  swatch stays in the grid (§2.4.1) and is skipped by the keyboard model (§2.5).
 - Iterates `TAG_PALETTE` **in array order** (hue → lightness). No hue metadata exists in the palette module,
   and the picker must not add any: layout is a single continuous index-ordered grid, so a regenerated but
   still hue-ordered palette lays out without code changes.
@@ -101,7 +118,8 @@ transition-[filter] hover:brightness-95 dark:hover:brightness-110
 ```
 
 Radius `rounded-md` (6px) reads as a tile at 30px and stays legible at 22px; no border, because the colour
-itself is the surface.
+itself is the surface. A disabled swatch keeps the same box (`aspect-square w-full rounded-md border-0 p-0`)
+and drops the hover/transition classes (§2.4.1), so no cell moves or resizes when it becomes disabled.
 
 ### 2.2 Width arithmetic at the two required viewports
 
@@ -177,7 +195,68 @@ it only on the grid container's child (the browser scrolls the nearest scrollabl
 grid viewport because `body` is `overflow-y-auto` only on the dialog content — confirm the page does not
 move in the keyboard test, §7).
 
-### 2.5 Keyboard model (acceptance row 17)
+### 2.4.1 Disabled (in-use) swatch (amendment 1 — D2, D3, D8)
+
+**When disabled.** `disabled = disabledColors.has(entry.bg.toLowerCase()) && entry.bg !== value`. The selected
+swatch is never disabled (D3), and "No colour" is never disabled (§2.6 unchanged).
+
+**Markup** (component `apps/web/components/ui/tag-color-picker.tsx:176-210`):
+
+```jsx
+<button
+  type="button"
+  role="radio"
+  aria-checked={false}
+  aria-label={entry.bg}
+  aria-description={t("tags.color_in_use")}
+  disabled
+  tabIndex={-1}
+  className="…disabled classes below…"
+  style={{ backgroundColor: entry.bg, color: entry.fg }}
+>
+  <Slash className="size-3 max-sm:size-3.5 text-foreground" strokeWidth={2.5} aria-hidden />
+</button>
+```
+
+- The native `disabled` attribute takes the cell out of the tab order and prevents click, Enter and Space
+  activation; the JSX either omits `onClick` or guards it (`if (disabled) return;`), so `onChange` is never
+  called. `tabIndex={-1}` is belt-and-braces for the roving model; `aria-checked` is always `false`;
+  `aria-label` stays the literal lower-case hex (Contract → "Web picker"); the in-use reason is announced
+  from `aria-description` (§5).
+- **Resting treatment — exact classes:**
+
+```
+relative flex aspect-square w-full items-center justify-center rounded-md border-0 p-0
+cursor-not-allowed ring-1 ring-inset ring-muted-foreground
+[background-image:linear-gradient(hsl(var(--popover)/0.5),hsl(var(--popover)/0.5))]
+```
+
+  plus the unchanged inline `style={{ backgroundColor: entry.bg, color: entry.fg }}`.
+  - The 50% `--popover` overlay is the opacity/desaturation token: the swatch keeps its hue (so the grid's
+    hue → lightness reading survives) but is half-veiled toward the dialog surface (`bg-popover`,
+    `dialog.tsx:100`). It is a `background-image` gradient rather than `opacity-50` because `opacity` would
+    also fade the inset ring and the glyph, which must keep their exact token colours; a CSS `filter`
+    (e.g. `saturate(0.5)`) would shift `--muted-foreground`/`--foreground` by an engine-dependent amount. The
+    gradient reads the theme variable, so the same class is correct in light and dark with no `dark:` variant.
+  - `ring-1 ring-inset ring-muted-foreground` is the non-text boundary indicator (WCAG 1.4.11): `--muted-foreground`
+    against the dialog surface `--popover` is **6.91:1** light and **7.61:1** dark (§4.5). The faded fill is
+    not relied on for contrast — pale swatches stay near the surface luminance (measured 1.14:1–3.16:1 light
+    and 1.13:1–4.36:1 dark across the 593 entries).
+  - The centred `Slash` glyph (`lucide-react`, already imported at `:6`, same size as the `Check` glyph) in
+    `--foreground` is the non-colour cue, drawn above the veil: its contrast against the veiled fill is
+    **≥ 6.34:1** light and **≥ 3.80:1** dark across all 593 entries (§4.5). It is `aria-hidden` — the
+    `disabled` attribute plus `aria-description` carry the state for assistive tech.
+  - **No hover response:** no `transition-[filter]`, no `hover:brightness-95`, no `dark:hover:brightness-110`
+    (an inert cell must not react to hover); `cursor-not-allowed` on desktop pointer instead.
+  - **No focus ring:** `disabled` controls cannot receive focus and the keyboard model skips them (§2.5); do
+    not apply `focus-visible:ring-*`.
+  - **No check glyph, no selected ring:** disabled implies `entry.bg !== value`, so `selected` is false and
+    the selected branch is untouched.
+  - **Cell kept in the grid:** the `<button>` stays in the same grid cell with the same `aspect-square w-full`
+    box, so the 593-cell arithmetic in §2.2 (20 columns of 22px at 1280, 8 columns of 30px at 390) and every
+    swatch's index are unchanged; positions do not move when the used-colours set resolves or changes.
+
+### 2.5 Keyboard model (acceptance row 17; amendment 1 — D7)
 
 Roving tabindex over the whole radiogroup, in visual index order:
 
@@ -190,19 +269,43 @@ index  0..592 = TAG_PALETTE[0..592]
   the grid scroll viewport are inside the one group).
 - Each swatch: `<button type="button" role="radio" aria-checked={selected} aria-label={entry.bg}>` with
   `tabIndex={focusedIndex === i ? 0 : -1}`. "No colour" is the same pattern with its text as accessible name
-  (`aria-label` not needed; visible text "No colour").
-- **Tab** enters the group on the roving cell (the selected swatch, or index 0 if none); a second Tab leaves
-  the grid to the dialog footer. Only one swatch is in the tab order.
-- **ArrowLeft / ArrowRight** move the focused cell ±1; **ArrowUp / ArrowDown** move ±1 row at the same
-  column. The column count `C` is read on keydown from the rendered grid
-  (`getComputedStyle(gridEl).gridTemplateColumns.split(" ").length`, 20 at 1280 and 8 at 390) and clamped to
-  `−1..592`; from the grid's first row, ArrowUp reaches "No colour" when present. **Home/End** go to the first
-  and last cell of the group. Arrows **move focus only** — they do not change the selection; the focused
-  cell scrolls into view (`block: "nearest"`).
-- **Enter / Space** call `onChange` with the focused cell's value (`entry.bg`, or `null` for "No colour");
-  focus stays on the cell. Clicking does the same.
+  (`aria-label` not needed; visible text "No colour"). Disabled swatches carry the `disabled` attribute and
+  `tabIndex={-1}`, so they are out of the tab order and never receive focus.
+- **Enabled test:** `enabled(i)` is true for `i === -1` when `includeNoColor`, and for `i` in `0..592` when
+  the swatch at `i` is not disabled (`disabledColors.has(TAG_PALETTE[i].bg.toLowerCase()) &&
+  TAG_PALETTE[i].bg !== value` is false).
+- **Roving tab stop / Tab entry:** exactly one cell carries `tabIndex={0}` and it is always enabled — the
+  selected swatch if enabled (it always is: selection is never disabled, D3), else the first enabled swatch
+  in group order (`minIndex` → `maxIndex`, which is "No colour" at −1 in the edit dialog), else "No colour"
+  when present (D7). Tab enters the group on that cell; a second Tab leaves the grid to the dialog footer.
+  This supersedes the earlier "selected swatch, or index 0 if none" (index 0 may now be disabled).
+- **Arrows (Left/Right step ±1; Up/Down step ±C) skip disabled runs:** compute the raw target from the
+  focused index, then clamp it into `[minIndex, maxIndex]` (so ArrowUp from the first row clamps to −1
+  "No colour" when present, and ArrowDown from the last row clamps to 592 — both as today). If the clamped
+  target is disabled, keep stepping in the direction of travel (Left/Right ±1, Up/Down ±C) while the index
+  stays inside `[minIndex, maxIndex]` and the cell is disabled, and focus the first enabled cell found. If
+  the walk leaves the range, or the clamped boundary cell is itself disabled, **focus stays where it is** —
+  arrows never wrap from one edge of the group to the other, and focus never lands on a disabled swatch.
+  The column count `C` is read on keydown from the rendered grid
+  (`getComputedStyle(gridEl).gridTemplateColumns.split(" ").length`, 20 at 1280 and 8 at 390). Arrows still
+  **move focus only** — they do not change the selection; the focused cell scrolls into view
+  (`block: "nearest"`).
+- **Home / End:** focus the first / last **enabled** swatch: Home scans from `minIndex` upward (so "No colour"
+  at −1 when `includeNoColor`, else the first enabled palette swatch), End scans from `maxIndex` downward
+  and stops at `minIndex`; if no cell is enabled, focus stays.
+- **Enter / Space / click** call `onChange` with the focused cell's value (`entry.bg`, or `null` for "No
+  colour"); focus stays on the cell. Disabled cells cannot be activated (native `disabled` + no handler).
+- **All-disabled create-dialog case (palette exhausted — all 593 colours in use):** the create dialog always
+  has a palette-hex `value` (`suggestTagColor` returns the hashed index's colour when every entry is taken,
+  D4), and the picker never disables the selected swatch (D3), so that suggestion stays enabled, is the
+  roving tab stop, and is the only enabled palette cell; arrows, Home and End find no other enabled cell and
+  leave focus on it, and the dialog can still be submitted with that colour (D4 exhaustion). The defensive
+  case that is unreachable from either dialog — `disabledColors` covers all 593 entries, `value` is
+  `null`/unknown, `includeNoColor={false}` — must still render the 593-cell grid without throwing: no cell
+  holds `tabIndex={0}`, arrows/Home/End do nothing, and nothing is activatable (acceptance 6).
 - The selected state is announced through `role="radio" aria-checked="true"` and the cell's `aria-label`
-  (`#rrggbb`), satisfying "announced with its hex `aria-label`". No extra live region.
+  (`#rrggbb`), satisfying "announced with its hex `aria-label`"; disabled swatches also expose
+  `aria-description` (§5). No extra live region.
 
 ### 2.6 "No colour" (edit dialog only)
 
@@ -361,7 +464,7 @@ Field variant chip (`chipClassName` at `:564-567`):
 | AI, neutral | `bg-purple-500 text-white` | **`bg-accent`** (drop `bg-purple-500 text-white`; text inherits `text-foreground` from the dialog) + `Sparkles` stays |
 | Human, coloured | n/a | geometry + inline `style={tagColorStyle(t.color)}`; no `bg-accent` |
 | AI, coloured | n/a | geometry + inline `style={tagColorStyle(t.color)}`; no `bg-purple-500`/`text-white`; `Sparkles` stays |
-| Optimistic temp human chip (`:254-269`) | `bg-accent` (no server row) | geometry + inline `tagColorStyle(suggestTagColor(name))` (contract: compute the shared suggestion so the chip does not flash neutral before the server row arrives) |
+| Optimistic temp human chip (`:254-269`) | `bg-accent` (no server row) | geometry + inline `tagColorStyle(suggestTagColor(name, usedColors))` when the used set is loaded, else `tagColorStyle(suggestTagColor(name))` (contract → "Web dialogs"; D9; amendment 1) — the shared suggestion so the chip does not flash neutral before the server row arrives, and it skips colours in use when it can |
 
 - Shared geometry (unchanged): `flex min-h-8 rounded pl-2 pr-1 max-sm:min-h-11
   [@media(pointer:coarse)]:min-h-11`; the trigger wrapper supplies `gap-2 text-sm` (`:555-556`). Text is
@@ -435,6 +538,8 @@ selected/focus rings (below), not by the swatch colour.
 | Selected ring / focus ring (`--foreground`) on card (TagList) | `#020817` on `#ffffff` / `#f5f5f5` on `#121212` | **19.99:1** | **17.17:1** |
 | Selected ring / focus ring (`--foreground`) on background (TagPill, MultiTagSelector) | `#020817` on `#ffffff` / `#f5f5f5` on `#030303` | **19.99:1** | **18.88:1** |
 | Remove-`X` focus ring on coloured chip (`fg` on `bg`) | palette pair | ≥ **4.5:1** | ≥ **4.5:1** |
+| Disabled swatch boundary ring (`--muted-foreground`) on popover (§2.4.1) | `#4c5b70` on `#ffffff` / `#a8a8a8` on `#161616` | **6.91:1** | **7.61:1** |
+| Disabled swatch `Slash` glyph (`--foreground`) on veiled fill, worst swatch (§4.5) | `#020817` on `#828cd4` / `#f5f5f5` on `#528954` | **6.34:1** | **3.80:1** |
 | *(rejected)* `--ring` on popover | `#94a3b8` on `#ffffff` | 2.56:1 ✗ | 3.79:1 |
 
 This is why every coloured focus ring is `ring-foreground`: the theme's `--ring` token fails 3:1 in light mode
@@ -469,6 +574,25 @@ applied — the reason "No colour" must restore these exact classes (acceptance 
 - Chip focus rings: `ring-foreground` with `ring-offset-2` in the surface colour (background for tags page
   pills, card for bookmark chips, offset-0 on the coloured chip's own remove button). All ≥ 16:1.
 
+### 4.5 Disabled swatch contrast (amendment 1)
+
+Method: sRGB relative luminance per WCAG 2.x with the hex tokens from `tooling/tailwind/globals.css`
+(`--popover` `#ffffff` light / `#161616` dark; `--muted-foreground` `#4c5b70` / `#a8a8a8`; `--foreground`
+`#020817` / `#f5f5f5`). The veiled fill of §2.4.1 is `0.5 × palette bg + 0.5 × --popover` per channel; the
+ranges and worst cases below are measured over all 593 `TAG_PALETTE` entries.
+
+| Indicator | Pair | Light | Dark |
+|---|---|---:|---:|
+| Disabled swatch boundary (inset `ring-1 ring-muted-foreground`) | `--muted-foreground` on `--popover` | **6.91:1** | **7.61:1** |
+| Disabled swatch `Slash` glyph | `--foreground` on veiled fill, worst entry | **6.34:1** (`#0519a8` → fill `#828cd4`) | **3.80:1** (`#8dfc92` → fill `#528954`) |
+| Veiled fill vs dialog surface (not relied on) | range over 593 entries | 1.14:1 – 3.16:1 | 1.13:1 – 4.36:1 |
+
+Both relied-on indicators clear the 3:1 non-text minimum (WCAG 1.4.11) in light and dark: the ring draws the
+tile boundary against the dialog surface, and the glyph supplies a shape cue so unavailability is not
+conveyed by colour alone; it also stays ≥ 3:1 against the veiled fill (it is decorative, `aria-hidden`, and
+the `disabled` attribute + `aria-description` carry the state for assistive tech). The numbers in §4.1–§4.4
+are unchanged by this amendment (no token, ring or chip class moves).
+
 ---
 
 ## 5. Copy (English only, `en/translation.json`; other locales untouched)
@@ -482,9 +606,13 @@ spelling ("Colour"), matching existing `highlights.color` = "Colour" (`:171`).
 | `tags.color` | **Colour** | `aria-label` of the picker's `role="radiogroup"` wrapper |
 | `tags.no_color` | **No colour** | Edit-dialog clear option (visible text, doubles as its accessible name) |
 | `tags.edit_tag` | **Edit tag** | Title of the renamed edit dialog (replaces `tags.rename_tag` "Rename tag" in `RenameTagModal.tsx:85`; keep `tags.rename_tag` in the file — other locales and possible callers) |
+| `tags.color_in_use` | **Colour already in use** | `aria-description` of a disabled (in-use) swatch in the picker (§2.4.1); never visible text, so no layout or copy change on screen — amendment 1; add to `apps/web/lib/i18n/locales/en/translation.json` only |
 
 Swatch accessible names are the literal lower-case hex (`#rrggbb`), not translated (acceptance row 17:
-"announced with its hex `aria-label`"). No new copy for "Suggested": the suggestion is simply the
+"announced with its hex `aria-label`"). For a disabled swatch the name stays the hex (Contract → "Web
+picker") and `aria-description` supplies the reason: a screen reader announces it as a disabled/unavailable radio
+button named `#rrggbb` with description "Colour already in use". No name suffix and no visible tooltip are
+added (the contract keeps `aria-label` as the hex). No new copy for "Suggested": the suggestion is simply the
 pre-selected swatch (the owner asked for a suggestion, not a label).
 
 Existing labels reused unchanged: create dialog title `tags.create_tag` = "New tag", description
@@ -504,18 +632,34 @@ The colour `FormItem` is not a form field of `react-hook-form`: colour lives in 
 so the same picker state serves both dialogs; the `FormLabel` is still rendered for the visual label and
 `aria-labelledby` wiring.
 
+**Used colours (amendment 1 — D3, D4, D5, D6).** Both dialogs read the used set through
+`useTagUsedColors({ enabled: open })` from `packages/shared-react/hooks/tags.ts` (contract → "Web dialogs";
+`staleTime: 0`, `enabled` true only while the dialog is open, so each open sees colours created since the last
+one). While the query is loading or after it errors, `usedColors` is the **empty set** everywhere (fail-open,
+D6): the picker disables nothing and `suggestTagColor` behaves as the one-argument call. Callers never pass
+`disabledColors` from anything other than that set plus the per-dialog exclusion below.
+
 ### 6.1 Create dialog (`CreateTagModal.tsx:98-140`)
 
 State: `color: string` (a hex; never `null` — no "No colour" in create) and `picked: boolean`.
 
-- **Open:** `color = suggestTagColor(currentName)`; `picked = false`. With an empty name the suggestion is
-  computed from `""` (deterministic, same rule as the server for the empty string — the server will normalise
-  the real name on submit; the pre-selection is only a preview). The picker is rendered with
-  `value={color}`, `includeNoColor={false}`; its pre-selected swatch scrolls into view (§2.4).
+- **Suggestion (D4):** while `picked === false`, `color = suggestTagColor(nameValue ?? "", usedColors)` — the
+  suggestion starts at the name's FNV-1a index and probes forward past every used colour, so the pre-selected
+  swatch is always a free colour when one exists. With an empty name it is computed from `""` (deterministic,
+  same rule as the server for the empty string — the server will normalise the real name on submit; the
+  pre-selection is only a preview). Because it is derived from `nameValue` and `usedColors`, it re-resolves
+  once the used set arrives if the user has not picked yet; a pick (`picked === true`) sticks and is never
+  overwritten (contract: "a pick sticks"). If all 593 colours are in use, `suggestTagColor` returns the hashed
+  colour unchanged (D4 exhaustion); that colour is in `usedColors`, but the picker never disables the selected
+  swatch (D3), so it renders enabled and selected (see §2.5 all-disabled case).
+- **Open:** `picked = false` and `color` follows the suggestion above. The picker is rendered with
+  `value={color}`, `includeNoColor={false}`, `disabledColors={usedColors}`; its pre-selected swatch scrolls
+  into view (§2.4).
 - **Typing a name** (name field changes): while `picked === false`, `color` is recomputed as
-  `suggestTagColor(values.name)` on every change, so the selected swatch moves with the name. Once
-  `picked === true`, the name no longer moves the selection ("a pick sticks").
-- **Picking a swatch** (click or Enter/Space on the picker): `color = hex; picked = true`.
+  `suggestTagColor(values.name ?? "", usedColors)` on every change, so the selected swatch moves with the
+  name and skips used colours. Once `picked === true`, the name no longer moves the selection.
+- **Picking a swatch** (click or Enter/Space on the picker): `color = hex; picked = true`. Disabled (in-use)
+  swatches cannot be picked (§2.4.1); the pre-selected suggestion is never disabled.
 - **Submit:** `createTag({ name, color })`. Cancel / Escape / overlay close: reset `picked = false`,
   `color` cleared, form reset; creates nothing (`CreateTagModal.tsx:85-90` behaviour kept).
 - **Reset after success:** same as today (close, toast, `form.reset()`), plus `picked = false` so the next
@@ -523,8 +667,10 @@ State: `color: string` (a hex; never `null` — no "No colour" in create) and `p
 - Layout: the name field (`py-4` wrapper at `:111`) is followed by the colour label (`mb-2`) + picker; the
   dialog body scrolls only if the viewport is shorter than the dialog (~610px tall with the bounded grid).
 - Acceptance row 15 is met by the three state transitions above; verify by typing "alpha" (selection jumps to
-  `suggestTagColor("alpha")`), typing again (selection moves), clicking a swatch, typing again (selection
-  stays on the clicked swatch), submit.
+  `suggestTagColor("alpha", usedColors)`), typing again (selection moves), clicking a swatch, typing again
+  (selection stays on the clicked swatch), submit. Amendment 1 adds: with another tag holding
+  `suggestTagColor("alpha")`, typing "alpha" pre-selects the next free entry instead and that swatch is the
+  one saved.
 
 ### 6.2 Edit dialog (`RenameTagModal.tsx:77-119` → tag edit dialog)
 
@@ -536,8 +682,14 @@ State: `color: string | null` seeded from `tag.color ?? null`.
 - **Open / reset:** `useEffect` resets `{ name: tag.name }` and `color = tag.color ?? null` (same trigger as
   `:51-55`), so opening from the menu always shows the stored colour; a tag with `NULL` shows "No colour"
   selected.
-- **Picker:** `value={color}`, `includeNoColor={true}`, `onChange={() => setColor(v)}` — `v` is the hex or
-  `null` for "No colour". The selected swatch (or "No colour") scrolls into view on open.
+- **Picker:** `value={color}`, `includeNoColor={true}`, `disabledColors = usedColors` minus the tag's own
+  stored colour — built from the `tag` prop, not the live `color` state:
+  `new Set([...usedColors].filter((c) => c !== tag.color?.toLowerCase()))` — so the tag's own colour stays
+  enabled and selectable for the **whole dialog session** even after the user switches to another swatch and
+  can switch back (D3). "No colour" is always enabled (never in the set, not a palette entry). The picker's
+  own guard (`entry.bg !== value`) also keeps the currently selected swatch enabled. `onChange={() => setColor(v)}`
+  — `v` is the hex or `null` for "No colour". The selected swatch (or "No colour") scrolls into view on open.
+  While the used-colours query is loading or failed, `disabledColors` is empty (fail-open, D6).
 - **Title:** `t("tags.edit_tag")` = "Edit tag".
 - **Submit:** `updateTag({ tagId: tag.id, name: values.name, color })` — always sends `color` explicitly:
   a hex, or `null` when "No colour" is selected (contract: `null` clears to neutral; omitting would leave
@@ -547,6 +699,9 @@ State: `color: string | null` seeded from `tag.color ?? null`.
 - Acceptance row 16: open → current colour selected; pick another → Save → chip updates everywhere; reopen →
   open menu → pick "No colour" → Save → tag renders neutral (today's classes) on tags page, bookmark cards
   and tag header.
+- Amendment 1: opening on a coloured tag shows that swatch enabled and selected even though the tag's colour
+  is in `usedColors`; a colour held by another tag is disabled; switching to another swatch and back to the
+  tag's own colour works; "No colour" clears to `NULL` as before.
 
 ---
 
@@ -566,15 +721,24 @@ one human tag, each attached to at least one bookmark.
 | S5 | Edit dialog | 1280, 390, both themes | opened from tag menu on coloured tag; then "No colour" selected | stored swatch selected on open; "No colour" pinned above the grid; selected "No colour" shows its ring; "No colour" absent from create dialog |
 | S6 | Dialog tag editor (`TagsEditor`) | 1280, 390 | bookmark edit dialog with human + AI tags, one neutral AI tag for the D5 check | both branches show stored colour; `Sparkles` visible on AI chips in paired `fg`; grep the DOM/screenshot for `bg-purple-500` → absent |
 | S7 | Tag page header | 1280, 390, both themes | coloured tag page and a `NULL` tag page | 64px block = stored `bg`, `Hash` glyph in paired `fg`, soft inset ring; neutral page identical to before |
+| S8 | Create dialog — in-use swatch | 1280, 390, both themes | user has tag `books` = `#a6b86e`, then open create dialog and type `ai` | `#a6b86e` shows the disabled treatment (50% popover veil, muted inset ring, `Slash`, no hover change, not focusable); suggestion is the next free entry `TAG_PALETTE[212].bg` selected; grid still 20×22 (1280) / 8×30 (390); creating saves the free colour |
+| S9 | Edit dialog — own colour vs in-use colour | 1280, 390, both themes | open the edit dialog on `books` (`#a6b86e`) while another tag holds a different colour | own `#a6b86e` enabled and selected, second tag's colour disabled; pick another swatch, then return to own colour (still enabled); "No colour" enabled and clears to `NULL` |
 
 Automated/measurement checks to run alongside the screenshots:
 - `document.querySelectorAll('[role="radio"]').length` in the edit dialog = 594 (593 + "No colour"), create
-  dialog = 593.
+  dialog = 593 — unchanged by disabled swatches, which stay in the DOM and in the grid.
+- `document.querySelectorAll('[role="radio"][disabled]').length` equals the number of `usedColors` entries that
+  exist in `TAG_PALETTE`, minus the selected swatch when it is in that set (create: the suggestion is free
+  except at palette exhaustion; edit: the tag's own colour is excluded); every disabled swatch carries
+  `aria-checked="false"`, `aria-label="#rrggbb"`, `aria-description="Colour already in use"` and `tabIndex="-1"`,
+  and has computed `background-image` containing `linear-gradient` and `cursor: not-allowed`.
 - Grid width equals its scroll container's content width at both viewports (592 at 1280, 310 at 390) and
-  `getComputedStyle(grid).gridTemplateColumns` has 20 / 8 tracks of 22px / 30px.
+  `getComputedStyle(grid).gridTemplateColumns` has 20 / 8 tracks of 22px / 30px — also with disabled swatches
+  present (positions do not move).
 - Keyboard path: open create dialog → Tab to picker (lands on selected swatch) → arrows move focus only →
   Enter selects → `aria-checked="true"` and accessible name = hex; repeat in both themes with screenshots of
-  the focused ring.
+  the focused ring. With an in-use swatch present: Tab never lands on it; arrows step across it to the next
+  enabled cell and stay put when none lies that direction; Home/End land on the first/last enabled swatch.
 - For each rendered coloured chip, read `getComputedStyle(el).backgroundColor` / `.color`, look up the
   palette entry, and re-check WCAG ≥ 4.5:1.
 
@@ -600,6 +764,11 @@ Automated/measurement checks to run alongside the screenshots:
 | 14 | TagList coloured chip does not apply `CARD_TAG_CLASS` and swaps `hover:bg-accent` for brightness | The inline `color` overrides `text-foreground/70` anyway; keeping the geometry tokens verbatim keeps chip height/line-height identical. Dropping the hover classes avoids dead classes that the inline style would defeat. |
 | 15 | Dialog size `lg` (640px) with bounded grid rather than a taller scrollable `sm` dialog | At 480px the inner box is 432px: 20 columns would not fit at 22px (20×22+19×8 = 592 > 432) and 16 columns would shrink tiles to ~15px; 640px gives full-size tiles and an exact 20-column desktop grid. |
 | 16 | `tags.color` / `tags.tag_color` / `tags.no_color` / `tags.edit_tag` English strings; other locales untouched | Contract (Copy): English is the source of truth, other locales follow separately. |
+| 17 | Disabled swatch = 50% `--popover` gradient veil over its inline palette `bg`, inset `ring-1 ring-muted-foreground`, centred `Slash` in `--foreground`, `cursor-not-allowed` | `opacity-50` would fade the ring and glyph along with the fill; a CSS `filter` would shift token colours engine-dependently; the gradient reads the theme variable so one recipe serves light and dark. The ring is the 1.4.11 boundary (6.91:1 light / 7.61:1 dark) and the glyph the non-colour cue (worst case 6.34:1 light / 3.80:1 dark). |
+| 18 | Disabled swatch keeps its grid cell and inline `bg`; no check glyph, no selected ring, no hover brightness, no focus ring | D2/D7: positions must not move (593-cell arithmetic §2.2) and the hue → lightness reading survives; hover/focus affordances on an inert cell would read as interactive; a disabled swatch is never selected (D3). |
+| 19 | Keyboard: arrows/Home/End scan to the next enabled swatch, never wrap past the group ends; the single `tabIndex={0}` cell is always enabled; Home may land on "No colour" | D7: roving focus must never park on an unusable cell; wrapping across grid edges is not expected in a 593-cell grid; "No colour" (index −1) counts as enabled, so it is a valid Home target and Tab fallback in the edit dialog. |
+| 20 | In-use reason announced via `aria-description` (`tags.color_in_use` = "Colour already in use"); `aria-label` kept as the hex | Contract → "Web picker" keeps `aria-label={entry.bg}`; a name suffix would break the hex accessible name acceptance row 17 checks; the native `disabled` control announces "unavailable" but not the reason; no visible tooltip or text is added (D2/D8 rejected a second surface). |
+| 21 | "No colour" is never disabled and `NULL` may repeat | AC-E8: "`NULL` ('no colour') is not a colour and may repeat"; only palette colours can be in `disabledColors`. |
 
 ---
 
@@ -610,14 +779,22 @@ Files and hooks this spec depends on (all owned by the web card, none edited her
 - `apps/web/lib/tagColor.ts`: `tagColorStyle(color)` → `{backgroundColor, color}` from `TAG_PALETTE`, or
   `undefined`. The surfaces must pass `style={tagColorStyle(color)}` **only when it is defined** so a neutral
   tag renders literally today's classes with no inline style.
-- `apps/web/components/ui/tag-color-picker.tsx`: props and behaviour in §2; grid classes and rings in §2.1–§2.5;
-  "No colour" row in §2.6.
+- `apps/web/components/ui/tag-color-picker.tsx`: props and behaviour in §1 and §2; `disabledColors` (§1);
+  disabled swatch state in §2.4.1; grid classes and rings in §2.1–§2.5; keyboard rules incl. disabled skipping
+  in §2.5; "No colour" row in §2.6. (Amendment 1: `disabledColors` default empty set, `disabled` +
+  `aria-description` + `tabIndex={-1}` + `Slash` glyph on disabled cells, roving tab stop always enabled.)
 - `TagPill.tsx`, `MultiTagSelector.tsx`, `TagList.tsx`, `TagsEditor.tsx` (field variant + optimistic chip),
   `TagHeader.tsx`: §3 tables; thread `color` through props/payload (`ZGetTagResponse.color`, `ZBookmarkTag.color`)
-  — neutral path byte-for-byte unchanged.
-- `CreateTagModal.tsx`, `RenameTagModal.tsx`, `TagOptions.tsx`: §6 behaviour and copy; `Actions.edit` label.
-- `apps/web/lib/i18n/locales/en/translation.json`: §5 keys only.
-- Verification: §7 frames S1–S7 before/after, light/dark, 1280 and 390; DOM checks; keyboard path.
+  — neutral path byte-for-byte unchanged. `TagsEditor`'s optimistic chip uses `suggestTagColor(name, usedColors)`
+  when the used set is loaded, else the one-arg call (contract → "Web dialogs"; D9).
+- `CreateTagModal.tsx`, `RenameTagModal.tsx`, `TagOptions.tsx`: §6 behaviour and copy; `Actions.edit` label;
+  `useTagUsedColors({ enabled: open })` from `packages/shared-react/hooks/tags.ts`; `disabledColors` wiring per
+  §6.1/§6.2 (create = `usedColors`; edit = `usedColors` minus `tag.color?.toLowerCase()`); fail-open empty set.
+- `packages/shared/utils/tagPalette.ts`: `suggestTagColor(name, taken?)` per amendment record D4 / contract
+  (shared helper, not presentation; listed here only because §6.1 and `TagsEditor` call it).
+- `apps/web/lib/i18n/locales/en/translation.json`: §5 keys only — including amendment 1's `tags.color_in_use`
+  ("Colour already in use"); other locale files untouched.
+- Verification: §7 frames S1–S9 before/after, light/dark, 1280 and 390; DOM checks; keyboard path.
 
 Unresolved items: none. The palette's exact hue-band counts are not needed by this spec because the picker
 lays out the ordered array; if the coder discovers the generated palette is not hue-ordered, stop and raise
