@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { TagOptions } from "@/components/dashboard/tags/TagOptions";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/lib/i18n/client";
+import { tagColorStyle } from "@/lib/tagColor";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Hash, MoreHorizontal, User } from "lucide-react";
 
@@ -28,11 +29,19 @@ export default function TagHeader({
 
   const aiCount = tag.numBookmarksByAttachedType.ai ?? 0;
   const humanCount = tag.numBookmarksByAttachedType.human ?? 0;
+  const colorStyle = tagColorStyle(tag.color);
 
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex min-w-0 flex-1 items-start gap-4">
-        <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+        <span
+          className={
+            colorStyle
+              ? "flex size-16 shrink-0 items-center justify-center rounded-2xl ring-1 ring-inset ring-black/10 dark:ring-white/15"
+              : "flex size-16 shrink-0 items-center justify-center rounded-2xl bg-muted text-muted-foreground"
+          }
+          style={colorStyle}
+        >
           <Hash className="size-8" />
         </span>
         <div className="min-w-0 flex-1">
