@@ -40,6 +40,7 @@ import { buildSummaryPrompt } from "@karakeep/shared/prompts.server";
 import { EnqueueOptions } from "@karakeep/shared/queueing";
 import { getRateLimitClient } from "@karakeep/shared/ratelimiting";
 import { FilterQuery, getSearchClient } from "@karakeep/shared/search";
+import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 import { parseSearchQuery } from "@karakeep/shared/searchQueryParser";
 import { buildSummarizationInput } from "@karakeep/shared/summarization";
 import type {
@@ -1382,7 +1383,11 @@ export const bookmarksAppRouter = router({
           await ctx.db
             .insert(bookmarkTags)
             .values(
-              toAddTagNames.map((name) => ({ name, userId: ctx.user.id })),
+              toAddTagNames.map((name) => ({
+                name,
+                color: suggestTagColor(name),
+                userId: ctx.user.id,
+              })),
             )
             .onConflictDoNothing();
         }

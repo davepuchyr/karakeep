@@ -1,0 +1,1 @@
+ALTER TABLE `bookmarkTags` ADD `color` text;
