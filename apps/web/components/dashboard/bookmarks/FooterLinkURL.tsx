@@ -32,7 +32,9 @@ export default function FooterLinkURL({ url }: { url: string | null }) {
           // A card's tab stops are its title and its menu
           tabIndex={-1}
         >
-          <span className="truncate">{getDisplayDomain(url)}</span>
+          <span className="truncate group-data-[dual-compact=true]:sr-only">
+            {getDisplayDomain(url)}
+          </span>
           <ExternalLink aria-hidden className="size-3 shrink-0 opacity-60" />
         </Link>
       </TooltipTrigger>
