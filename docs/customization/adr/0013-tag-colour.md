@@ -69,3 +69,18 @@ self-contained for upstream rebases.
 - A colour is a plain hex in the database and API — readable by any consumer, stable if the palette is ever
   regenerated.
 - Tag merge keeps the `intoTagId` tag's colour; the merged-away rows' colours are dropped with the rows.
+
+## Amendment — duplicate colours
+
+Date: 2026-12-28 · Request card `t_ca59b036` · Governing record: kanban card `t_ca59b036` (D1–D12, contract,
+acceptance)
+
+Owner request: *"Don't allow duplicate colors to be selected for tags.  Disable colors in the tag color picker that
+are already assigned."*
+
+- A colour is unique per user across tags: the picker disables any swatch whose colour another of the user's tags
+  holds (the edited tag's own colour stays enabled), and `suggestTagColor(name, taken)` probes forward to the first
+  free palette entry so the three insert sites never assign a colour in use.
+- A new additive tRPC query `tags.usedColors` returns the caller's distinct non-null colours for the web picker.
+- Explicit colours from API/CLI/MCP clients are stored as sent; no database constraint, no migration, no backfill of
+  existing duplicates. This amends `requirements.md` AC-E3 and AC-E6 (see AC-E8).

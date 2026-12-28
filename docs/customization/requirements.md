@@ -511,3 +511,12 @@ Additional acceptance criteria (full list in the record `t_ef986066`):
   dialog shows the stored colour, lets the owner change it, and its "No colour" swatch clears it to `NULL`.
 - **AC-E7** No file under `apps/mobile/`, `apps/browser-extension/`, `apps/mcp/` or `apps/cli/` changes for this
   feature.
+
+Amendment (`t_ca59b036`, 2026-12-28) — no duplicate colours:
+
+- **AC-E8** No two tags of one user receive the same colour from an automatic path: the tag colour picker disables
+  every swatch whose colour another of that user's tags already holds (the edited tag's own colour stays enabled),
+  and `suggestTagColor(name, taken)` skips used colours at every insert site, so the create dialog's suggestion, the
+  AI tagging worker, attach-by-name and `tags.create` without a colour never assign a colour in use. `NULL` ("no
+  colour") is not a colour and may repeat. An explicit `color` sent by an API/CLI/MCP client is stored as sent; no
+  database constraint and no backfill of existing duplicates. (Amends AC-E2, AC-E3 and AC-E6.)
