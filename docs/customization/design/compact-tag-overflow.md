@@ -21,11 +21,11 @@ tree, and **(d)** how to confirm it. Measurement basis (each fact verified in th
 | Chip type | Inter (`next/font/google`, 400 default) at **13px / 16px**, normal weight, `letter-spacing: 0` | `apps/web/app/layout.tsx:18-21` |
 | Compact row | root `min-h-10` = **40px**, `pl-3 pr-1` (12 + 4 = 16px), `gap-2` (8px), `relative isolate`, `[container-type:inline-size]`; `hover:bg-accent/50`; `group` | `BookmarkLayoutAdaptingCard.tsx:789-792` |
 | Tags slot | `hidden min-w-0 shrink items-center gap-1 overflow-hidden whitespace-nowrap [mask-image:…] [@container_(min-width:52rem)]:flex` — after `<CompactRowActions>` (`:831`), before the domain footer (`:837`); `gap-1` = 4px; `52rem` = **832px** on the row's content box | `BookmarkLayoutAdaptingCard.tsx:832-836` |
-| Row width (single pane) | viewport − sidebar 288 (`w-60 xl:w-72`, `xl` = 1280) − `main` `sm:me-2` 8 − `main` `sm:border` 2 − `container p-4` 32 | `Sidebar.tsx:21`, `DashboardShell.tsx:49`, `DashboardPanes.tsx:88` |
+| Row width (single pane) | viewport − sidebar (`w-60 xl:w-72`: 240 below 1280, 288 at ≥ 1280) − `main` `sm:me-2` 8 − `main` `sm:border` 2 − `container p-4` 32 | `Sidebar.tsx:41`, `DashboardShell.tsx:49`, `DashboardPanes.tsx:88` |
 | Probe numbers (record `t_7c9cfd7a`) | fixed parts excluding title and domain = **344px** (incl. 16px padding; 328px without); title = row − 16 − 328 − domain; domain `example.com` = **98px**; single-pane row ≈ **952px** at 1280 | record `t_7c9cfd7a` → Premise corrections |
 | Pop-up primitive | Radix `Popover` / `PopoverTrigger` / `PopoverContent`: portal, `z-50`, default `sideOffset` 4, `align` "center", `w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md`, `outline-none`, `data-[state]` animate-in/out (`tailwindcss-animate`), `role="dialog"` | `packages/shared-react/components/ui/popover.tsx:1-30`, `tooling/tailwind/web.ts:3` |
 | Card precedent | `NotePreview`: controlled `open`/`onOpenChange`, `PopoverContent className="w-96 max-w-[calc(100vw-2rem)]" align="start"`, `max-h-60 overflow-y-auto` | `apps/web/components/dashboard/bookmarks/NotePreview.tsx:30-65` |
-| Tab stops today | title link / `KeyboardPreviewLink` + the options menu; tag chips `tabIndex={-1}` | `BookmarkLayoutAdaptingCard.tsx:812-830`, `TagList.tsx:57,75` |
+| Tab stops today | title link / `KeyboardPreviewLink` + the options menu; tag chips `tabIndex={-1}`; the domain footer is `tabIndex={-1}` (`FooterLinkURL.tsx:33`), so not a tab stop | `BookmarkLayoutAdaptingCard.tsx:812-830`, `TagList.tsx:57,75` |
 | i18n | `tags` namespace; `{{count}}` with `_one`/`_other` plural keys already in use | `apps/web/lib/i18n/locales/en/translation.json:1290-1325`, `:1301` |
 
 Text widths in this document are Inter 400 advance widths measured from the font file (fontsource
@@ -65,19 +65,24 @@ not fit. The slot is still hidden below the 832px content-box gate.
 - It has no `::after` tap-target expansion: the `max-sm:after:*` 44px hack on `TagList` chips is viewport-keyed
   and does not apply here; the slot only exists at ≥ 832px of row content box (desktop).
 - It is the row's only new tab stop. In DOM order the slot sits after `<CompactRowActions>` (`:831`) and before
-  the domain footer (`:837`), so the row's tab order becomes: title link → `+N` → (footer link, if any) → options
-  menu. The visible tag chips stay `tabIndex={-1}`.
+  the domain footer (`:837`), so the row's tab order becomes: title link → `+N` → options menu. (The domain
+  footer's `FooterLinkURL` is `tabIndex={-1}`, `FooterLinkURL.tsx:33`, so it is not a tab stop.) The visible
+  tag chips stay `tabIndex={-1}`.
 
 ### 1.3 Gate (unchanged)
 
 The slot renders only when the row's **content box** is ≥ 52rem = **832px**. Row content box =
-row width − 16 (`pl-3` 12 + `pr-1` 4). With the single-pane arithmetic below:
+row width − 16 (`pl-3` 12 + `pr-1` 4). Below 1280 (`xl`) the sidebar is `w-60` = **240px**, not 288, so the
+content box there is `viewport − 240 − 8 − 2 − 32 − 16 = viewport − 298`; the gate is reached at viewport
+**1130**. At and above 1280 the sidebar is `xl:w-72` = 288px and the content box is `viewport − 346`:
 
 | Single-pane viewport | Row width | Row content box | Slot renders? |
 |---:|---:|---:|---|
 | 1280 | 950 | 934 | yes (934 ≥ 832) |
 | 1440 | 1110 | 1094 | yes |
-| 1178 (threshold) | 1178 − 346 = 832 | 832 | yes, exactly at the gate |
+| 1178 | 896 | 880 | yes, above the gate |
+| **1130** (threshold) | 1130 − 282 = 848 | 832 | yes, exactly at the gate |
+| 1129 | 847 | 831 | **no** — one px below |
 | 390 (phone) | below gate | < 832 | **no** — no tags, no `+N`, no pop-up |
 | 1280 dual pane | 303 | 271 | **no** |
 | 1440 dual pane | 383 | 351 | **no** |
@@ -189,7 +194,7 @@ size change, no movement of the row.
 
 | Term | 1280 | 1440 | Source |
 |---|---:|---:|---|
-| Sidebar (`xl:w-72`) | 288 | 288 | `Sidebar.tsx:21` |
+| Sidebar (`xl:w-72`; `w-60` below 1280) | 288 | 288 | `Sidebar.tsx:41` |
 | `main` end margin `sm:me-2` | 8 | 8 | `DashboardShell.tsx:49` |
 | `main` border `sm:border` | 2 | 2 | `DashboardShell.tsx:49` |
 | `container p-4` | 32 | 32 | `DashboardPanes.tsx:88` |
@@ -342,12 +347,14 @@ PopoverContent            w-72 p-4                                  288px panel,
 - The `-m-1 p-1` (4px) gives the 2px ring + 2px offset exactly the room it needs, so a focused chip at any
   edge of the scroll box is never clipped, while the chips' content box still lines up with the panel's 16px
   padding (16 − 4 + 4 = 16).
-- `max-h-[170px]` = 4px top padding + **6 chip rows** (6 × 22 + 5 × 6 = 162) + 4px bottom padding = **170**;
-  6 × 6 = 36 chips is more hidden tags than any realistic bookmark, and six rows already fill most of the
-  256 × 170 box. More than 6 rows scroll vertically inside the panel; the panel itself never grows past
-  16 + 170 + 16 + 2 = **204px** tall.
-- A one-row panel is 16 + (4 + 22 + 4) + 16 + 2 = **64px** tall; two rows are 22 + 6 + 22 = 50, so 4 + 50 + 4 =
-  58 → panel **92px**; six rows hit the cap at **204px** (2px border included).
+- `max-h-[170px]` = 4px top padding + **6 chip rows** (6 × 22 + 5 × 6 = 162) + 4px bottom padding = **170**
+  (the scroll box's border box); its `-m-1` pulls 4px off each vertical side of that box in the panel's flow,
+  so it contributes 170 − 8 = 162px of panel height. 6 × 6 = 36 chips is more hidden tags than any realistic
+  bookmark, and six rows already fill most of the 256px content box. More than 6 rows scroll vertically inside
+  the panel; the panel itself never grows past 16 + (170 − 8) + 16 + 2 = **196px** tall.
+- A one-row panel is 16 + (30 − 8) + 16 + 2 = **56px** tall (scroll box 4 + 22 + 4 = 30, less the 8px negative
+  vertical margin); two rows are 22 + 6 + 22 = 50, so the scroll box is 4 + 50 + 4 = 58, less 8 = 50 →
+  panel 16 + 50 + 16 + 2 = **84px**; six rows hit the cap at **196px** (2px border included).
 - `overscroll-contain` keeps wheel/trackpad scroll inside the panel; the panel does not chain-scroll the page.
   With a classic scrollbar the 15px track is inside the scroll box (chips wrap one sooner); with overlay
   scrollbars nothing moves.
@@ -385,22 +392,38 @@ States: `closed` · `open` (with `pointerInside` and `focusInside` flags). Timer
 
 | Trigger | Timing | Action |
 |---|---|---|
-| `pointerenter` on the `+N` button | **150ms** | `openTimer = setTimeout(open, 150)` — hover intent; cancelled by `pointerleave` before it fires |
-| `focus` on the `+N` button | 0ms | `open()` immediately; opens even if the pointer never came near; cancels `openTimer` |
-| `pointerleave` on the `+N` button | 0ms → **200ms** | cancel `openTimer`; if open, `closeTimer = setTimeout(close, 200)` |
+| `pointerenter` on the `+N` button | 0ms | `pointerInside = true`; cancel `closeTimer` (re-entering from the content keeps the panel open); if closed, `openTimer = setTimeout(open, 150)` — hover intent, cancelled by `pointerleave` before it fires |
+| `focus` on the `+N` button, **keyboard only** (`:focus-visible` matches) | 0ms | `focusInside = true`; `open()` immediately; opens even if the pointer never came near; cancels `openTimer` |
+| `focus` on the `+N` button from a pointer click | 0ms | ignored — no `focusInside`, no `open()`; the click toggle owns open/close (§5.1 note below) |
+| `pointerleave` on the `+N` button | 0ms → **200ms** | `pointerInside = false`; cancel `openTimer`; if open and not `focusInside`, `closeTimer = setTimeout(close, 200)` |
 | `pointerenter` on the content | 0ms | `pointerInside = true`; cancel `closeTimer` (this is the grace: the pointer has 200ms to cross the 4px gap and the panel's top 5px) |
-| `pointerleave` on the content | 0ms → **200ms** | `pointerInside = false`; `closeTimer = setTimeout(close, 200)` |
+| `pointerleave` on the content | 0ms → **200ms** | `pointerInside = false`; if open and not `focusInside`, `closeTimer = setTimeout(close, 200)` |
 | `Esc` (Radix `onEscapeKeyDown`) | 0ms | `close()`; focus returns to the trigger (§5.5) and must not re-open the panel on that programmatic focus |
-| focus leaves trigger **and** content (`focusout`/`focusin` check on both refs) | 0ms | `close()` immediately — no grace; focus is not pulled back |
-| click on the trigger | 0ms | Radix toggle via `onOpenChange` (a click while open closes it; a click while closed opens it) |
+| focus leaves trigger **and** content while `focusInside` (`focusin` outside both refs) | 0ms | `focusInside = false`; `close()` immediately — no grace; focus is not pulled back |
+| click on the trigger (`onOpenChange`) | 0ms | Radix toggle: a click while closed opens it and cancels any pending `openTimer`; a click while open closes it (clears `pointerInside`/`focusInside` so the pointer resting on the closed chip does not immediately re-open it) |
 | pointerdown outside / focus outside (Radix) | 0ms | `close()` via `onOpenChange(false)` |
 
 Values: **open delay 150ms** (pointer only; keyboard focus opens at once) · **leave grace 200ms** · **close
 on Esc 0ms** · **focus-out close 0ms**. The 200ms grace is roughly 12× the time the pointer needs to cross a
 4px gap, and short enough that a casual pass over the chip does not leave a panel hanging.
 
-The click toggle comes from Radix's own trigger behaviour; it is deliberately not suppressed (a button with
-`aria-expanded` is expected to operate on click for touch/pen and for assistive tech activation).
+**Why keyboard-only focus-open.** A mouse click fires `focus` before `click`; if `focus` opened the panel,
+Radix's click toggle would immediately see `open === true` and close it again (and on Safari/macOS a button
+does not take focus on click, so the same click would leave it open — opposite behaviour per browser). Gating
+the `focus` handler on `button.matches(":focus-visible")` (true for Tab and AT activation, false for a pointer
+click in Chromium/Firefox) removes the race. The resulting click behaviour:
+
+- **Touch / pen / AT activation** — no `:focus-visible` focus-open happens before the click; the Radix click
+  toggle opens the panel from closed and closes it from open. A button with `aria-expanded` stays operable
+  by click and AT (the toggle is deliberately not suppressed).
+- **Mouse click on a closed chip** — if the pointer has rested ≥ 150ms the hover timer has already opened the
+  panel, so the click closes it; a click before 150ms fires opens it and the handler cancels the pending
+  `openTimer`. After a click-close the pointer is still inside the trigger, so the panel stays closed until
+  the pointer leaves and re-enters (or the chip gets keyboard focus).
+- **Keyboard focus (Tab)** — `:focus-visible` matches, so `focusInside = true` and the panel opens at 0ms
+  with no click involved; the panel then stays open while focus is inside the trigger or content and closes
+  when focus leaves both (0ms). This also means a pointer click never leaves `focusInside` set, so the
+  pointer-leave grace still closes a click-focused trigger once the pointer leaves.
 
 ### 5.2 Focus on open
 
@@ -568,9 +591,9 @@ desktop; both themes. "Check" is what the coder reads or measures.
 | M7 | Panel box | `getBoundingClientRect()` + computed style | width **288px**, `padding` 16px, `border-radius` 6px, border 1px `#e2e8f0` / `#1b1b1b`, `box-shadow` = `shadow-md`, `z-index` 50, `role="dialog"`, `aria-label` = plural copy |
 | M8 | Placement | panel rect vs trigger rect and row rect | `panel.top = trigger.bottom + 4` → 4px below the 31px chip band; `panel.right = trigger.right`; panel vertical overlap with the row = 5px; at 1280 panel spans ≈ 689…977, at 1440 ≈ 849…1137 (within ±1) |
 | M9 | Chips uncovered | `document.elementFromPoint` at the centre of each visible chip in the open row | returns the chip link/span, **not** the panel; panel rect does not intersect any chip rect (chip band y 9…31 relative to row) |
-| M10 | Wrapping / scroll | hidden set of ≥ 20 tags | chips wrap in the 256px content box with 6px gaps; scroll box height ≤ **170px** (6 rows = 162 + 8 padding); panel height ≤ **204px**; `overflow-y` is `auto` and content scrolls; focus ring on an edge chip is not clipped |
+| M10 | Wrapping / scroll | hidden set of ≥ 20 tags | chips wrap in the 256px content box with 6px gaps; scroll box border-box height ≤ **170px** (6 rows = 162 + 8 padding); panel height ≤ **196px** (16 + (170 − 8 from `-m-1`) + 16 + 2); one row 56px, two rows 84px; `overflow-y` is `auto` and content scrolls; focus ring on an edge chip is not clipped |
 | M11 | Focus rings | keyboard focus on the `+N` and on a pop-up chip | `+N`: inset 2px `--foreground` ring, no ring pixels outside the 22px box; pop-up chip: 2px `--foreground` ring with 2px `--popover` offset, visible in light and dark |
-| M12 | Tab order / travel | Tab through the row, then into the panel | title → `+N` → footer (if any) → options; focus on `+N` opens; Tab → first hidden chip; Tab cycles chips; Esc closes and focus is back on `+N`; Shift+Tab from `+N` closes and leaves the row |
+| M12 | Tab order / travel | Tab through the row, then into the panel | title → `+N` → options (the domain footer is `tabIndex={-1}`, not a tab stop); keyboard focus on `+N` opens; Tab → first hidden chip; Tab cycles chips; Esc closes and focus is back on `+N`; Shift+Tab from `+N` closes and leaves the row; a mouse click on `+N` does not double-fire open→close |
 | M13 | Timing | instrument the handlers (or watch the `data-state`) | pointer enter → open after ≈150ms (not before); pointer leave → close after ≈200ms; re-enter within 200ms keeps it open; focus → open at once; Esc/focus-out → closed immediately |
 | M14 | Gate | resize across the 832px content-box threshold; 390 viewport; dual pane | below the gate: no chips, no `+N`, no panel in the DOM; `showTags` off: same; untagged rows unchanged |
 | M15 | Accessible name | accessibility tree / `aria-label` | button name `"3 more tags"` (`"1 more tag"` for one hidden tag), `aria-expanded` toggles, `aria-haspopup="dialog"`, `aria-controls` points at the content id |
@@ -589,7 +612,7 @@ Light and dark for every frame; before = `5b31f025`, after = branch.
 | S5 | Pop-up open (pointer in panel) | 1440 | pointer inside the panel | panel stays open; pointer travel works; no clipping of chips |
 | S6 | Keyboard focus on `+N` | 1280 | Tab to the chip | inset focus ring visible in both themes |
 | S7 | Keyboard focus on first hidden chip | 1280 | Tab from `+N` | focus ring on the chip inside the panel; chip is a link |
-| S8 | Many hidden tags (scroll) | 1280 | ≥ 20 hidden tags | panel capped at 204px, six rows visible, scrollbar, chips wrap |
+| S8 | Many hidden tags (scroll) | 1280 | ≥ 20 hidden tags | panel capped at 196px, six rows visible, scrollbar, chips wrap |
 | S9 | Collision flip | 1280 | row near the viewport bottom | panel flips above the row; the row's chip band is still uncovered |
 | S10 | No `+N` on gate surfaces | 1280 dual pane, 1440 dual pane, 390 phone | — | no tag slot, no `+N`, no panel |
 | S11 | Coloured + neutral mix in the pop-up | 1280 | hidden set with stored colours + neutral tags | `tagColorStyle` fills; neutral chips as in the row |
@@ -605,7 +628,7 @@ Light and dark for every frame; before = `5b31f025`, after = branch.
 | 2 | Panel fixed at 288px (`w-72`) instead of content-width | Stable anchor and wrap arithmetic; a 1-tag hidden set leaves whitespace, but the panel never resizes or re-wraps as the hidden set changes, and 288 is the primitive's default (the only other pop-up in the app, `NotePreview`, uses `w-96` for a single note) |
 | 3 | `side="bottom"`, `align="end"`, `sideOffset={4}` | Puts the panel 4px below the chip band (row's chips stay rendered and uncovered), right edge on the trigger so the panel grows leftwards inside the row; top is Radix's collision fallback and clears the chip band by the same 4px |
 | 4 | 6px gap between pop-up chips (`gap-1.5`), 4px ring gutter | A hair roomier than the row's 4px so wrapped rows separate; the gutter is exactly the ring's reach |
-| 5 | Max 6 chip rows (`max-h-[170px]`) with internal scroll | Bounded panel (≤ 204px) keeps the row and its neighbours readable; 6 rows ≈ 36 chips covers realistic bookmarks; the scroll area uses `overscroll-contain` |
+| 5 | Max 6 chip rows (`max-h-[170px]`) with internal scroll | Bounded panel (≤ 196px, scroll box 170 with `-m-1` contributing 162) keeps the row and its neighbours readable; 6 rows ≈ 36 chips covers realistic bookmarks; the scroll area uses `overscroll-contain` |
 | 6 | Inset focus ring on the `+N` chip | The slot keeps `overflow-hidden`; an outside ring would be clipped on the chip's right edge and would require extra gutter in D4's arithmetic. Inset is never clipped and still 18:1/16:1 against the chip |
 | 7 | Focus rings use `--foreground`, not `--ring` | `--ring` on white is 2.56:1 (fails 3:1); `--foreground` is ≥ 15:1 in both themes (same ruling as `tag-colors.md`) |
 | 8 | Focus stays on the trigger on open; Tab enters the panel via keydown; Tab cycles the chips | Hover-open must not pull focus; `TagList` keeps `tabIndex={-1}` (D5) and portals break natural Tab order, so the trigger and content own the Tab handoff; Esc returns to the trigger (WCAG 2.1.2 — the cycle always has an exit) |
