@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/popover";
 import { useClientConfig } from "@/lib/clientConfig";
 import { useTranslation } from "@/lib/i18n/client";
+import { tagColorStyle } from "@/lib/tagColor";
 import { cn } from "@/lib/utils";
 import { PopoverAnchor } from "@radix-ui/react-popover";
 import { isServer, keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -23,6 +24,7 @@ import { Check, Loader2, Plus, Sparkles, X } from "lucide-react";
 import type { ZBookmarkTags } from "@karakeep/shared/types/tags";
 import { useTRPC } from "@karakeep/shared-react/trpc";
 import { normalizeTagName } from "@karakeep/shared/utils/tag";
+import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 
 import { IconTooltip } from "../preview/IconControl";
 
@@ -148,6 +150,7 @@ export function TagsEditor({
           data.tags.map((t) => ({
             id: t.id,
             name: t.name,
+            color: t.color,
             attachedBy:
               (t.numBookmarksByAttachedType.human ?? 0) > 0
                 ? ("human" as const)
@@ -173,6 +176,7 @@ export function TagsEditor({
   interface DisplayOption {
     id: string;
     name: string;
+    color?: string | null;
     label: string;
     attachedBy: "human" | "ai";
     isCreateOption?: boolean;
@@ -225,7 +229,12 @@ export function TagsEditor({
   const onChange = (
     actionMeta:
       | { action: "create-option"; name: string }
-      | { action: "select-option"; id: string; name: string }
+      | {
+          action: "select-option";
+          id: string;
+          name: string;
+          color?: string | null;
+        }
       | {
           action: "remove-value";
           id: string;
@@ -264,6 +273,7 @@ export function TagsEditor({
           {
             id: tempId,
             name,
+            color: suggestTagColor(name),
             attachedBy: "human" as const,
           },
         ]);
@@ -282,6 +292,7 @@ export function TagsEditor({
             {
               id: actionMeta.id,
               name: actionMeta.name,
+              color: actionMeta.color,
               attachedBy: "human" as const,
             },
           ];
@@ -339,6 +350,7 @@ export function TagsEditor({
         action: "select-option",
         id: option.id,
         name: option.name,
+        color: option.color,
       });
     }
 
@@ -361,8 +373,9 @@ export function TagsEditor({
     tag: ZBookmarkTags,
     chipClassName: string,
     removeClassName: string,
+    chipStyle?: React.CSSProperties,
   ) => (
-    <div key={tag.id} className={chipClassName}>
+    <div key={tag.id} className={chipClassName} style={chipStyle}>
       <div className="m-auto flex min-w-0 items-center gap-1">
         {tag.attachedBy === "ai" && (
           <Sparkles
@@ -557,18 +570,20 @@ export function TagsEditor({
                 isDisabled && "cursor-not-allowed opacity-50",
               )}
             >
-              {optimisticTags.map((tag) =>
-                renderChip(
+              {optimisticTags.map((tag) => {
+                const colorStyle = tagColorStyle(tag.color);
+                return renderChip(
                   tag,
                   cn(
                     "flex min-h-8 rounded pl-2 pr-1 max-sm:min-h-11 [@media(pointer:coarse)]:min-h-11",
-                    tag.attachedBy == "ai"
-                      ? "bg-purple-500 text-white"
-                      : "bg-accent",
+                    !colorStyle && "bg-accent",
                   ),
-                  "flex size-6 shrink-0 items-center justify-center rounded opacity-70 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:size-11 [@media(pointer:coarse)]:size-11",
-                ),
-              )}
+                  colorStyle
+                    ? "flex size-6 shrink-0 items-center justify-center rounded opacity-70 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-0 max-sm:size-11 [@media(pointer:coarse)]:size-11"
+                    : "flex size-6 shrink-0 items-center justify-center rounded opacity-70 outline-none hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 max-sm:size-11 [@media(pointer:coarse)]:size-11",
+                  colorStyle,
+                );
+              })}
               <CommandPrimitive.Input
                 ref={inputRef}
                 value={inputValue}

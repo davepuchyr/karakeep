@@ -218,6 +218,7 @@ export default function AllTagsView() {
                   id={t.id}
                   name={t.name}
                   count={t.numBookmarks}
+                  color={t.color}
                 />
               ) : (
                 <TagPill
@@ -225,6 +226,7 @@ export default function AllTagsView() {
                   id={t.id}
                   name={t.name}
                   count={t.numBookmarks}
+                  color={t.color}
                   isDraggable={draggingEnabled}
                   onOpenDialog={handleOpenDialog}
                 />

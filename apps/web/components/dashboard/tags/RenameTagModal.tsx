@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useState } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogFooter,
@@ -20,7 +21,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
+import { TagColorPicker } from "@/components/ui/tag-color-picker";
 import { useTranslation } from "@/lib/i18n/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -37,11 +40,13 @@ export function RenameTagModal({
   open,
   setOpen,
 }: {
-  tag: { id: string; name: string };
+  tag: { id: string; name: string; color?: string | null };
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const colorLabelId = useId();
+  const [color, setColor] = useState<string | null>(tag.color ?? null);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -51,8 +56,9 @@ export function RenameTagModal({
   useEffect(() => {
     if (open) {
       form.reset({ name: tag.name });
+      setColor(tag.color ?? null);
     }
-  }, [open, tag.name, form]);
+  }, [open, tag.name, tag.color, form]);
 
   const { mutate: updateTag, isPending } = useUpdateTag({
     onSuccess: () => {
@@ -71,38 +77,57 @@ export function RenameTagModal({
         setOpen(isOpen);
         if (!isOpen) {
           form.reset({ name: tag.name });
+          setColor(tag.color ?? null);
         }
       }}
     >
-      <DialogContent>
+      <DialogContent size="lg">
         <Form {...form}>
           <form
+            className="contents"
             onSubmit={form.handleSubmit((values) => {
-              updateTag({ tagId: tag.id, name: values.name });
+              updateTag({ tagId: tag.id, name: values.name, color });
             })}
           >
             <DialogHeader>
-              <DialogTitle>{t("tags.rename_tag")}</DialogTitle>
+              <DialogTitle>{t("tags.edit_tag")}</DialogTitle>
             </DialogHeader>
-            <div className="py-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("tags.tag_name")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t("tags.enter_tag_name")}
-                        autoFocus
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <DialogBody>
+              <div className="py-4">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t("tags.tag_name")}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t("tags.enter_tag_name")}
+                          autoFocus
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="pb-4">
+                <Label
+                  id={colorLabelId}
+                  htmlFor={`${colorLabelId}-no-color`}
+                  className="mb-2 block"
+                >
+                  {t("tags.tag_color")}
+                </Label>
+                <TagColorPicker
+                  value={color}
+                  onChange={setColor}
+                  includeNoColor={true}
+                  labelId={colorLabelId}
+                />
+              </div>
+            </DialogBody>
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">

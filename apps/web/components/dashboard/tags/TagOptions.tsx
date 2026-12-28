@@ -19,7 +19,7 @@ export function TagOptions({
   tag,
   children,
 }: {
-  tag: { id: string; name: string };
+  tag: { id: string; name: string; color?: string | null };
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -66,7 +66,7 @@ export function TagOptions({
           onSelect={openAfterMenuCloses(() => setRenameTagDialogOpen(true))}
         >
           <Pencil className="size-4" />
-          <span>{t("actions.rename")}</span>
+          <span>{t("actions.edit")}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={openAfterMenuCloses(() => setMergeTagDialogOpen(true))}

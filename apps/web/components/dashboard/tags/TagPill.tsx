@@ -3,26 +3,32 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/sonner";
 import { useDragAndDrop } from "@/lib/drag-and-drop";
+import { tagColorStyle } from "@/lib/tagColor";
 import { X } from "lucide-react";
 import Draggable from "react-draggable";
 
 import { useMergeTag } from "@karakeep/shared-react/hooks/tags";
+import { tagPaletteEntry } from "@karakeep/shared/utils/tagPalette";
 
 export const TagPill = React.memo(function TagPill({
   id,
   name,
   count,
+  color,
   isDraggable,
   onOpenDialog,
 }: {
   id: string;
   name: string;
   count: number;
+  color?: string | null;
   isDraggable: boolean;
   onOpenDialog: (tag: { id: string; name: string }) => void;
 }) {
   const [isHovered, setIsHovered] = useState(false);
   const draggableRef = useRef<HTMLDivElement>(null);
+  const colorEntry = tagPaletteEntry(color);
+  const colorStyle = tagColorStyle(color);
 
   const handleMouseOver = () => setIsHovered(true);
   const handleMouseOut = () => setIsHovered(false);
@@ -85,14 +91,30 @@ export const TagPill = React.memo(function TagPill({
       ref={draggableRef}
     >
       <Link
-        className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 py-1 pl-3 pr-1 text-sm font-medium text-foreground transition-colors hover:border-foreground/15 hover:bg-secondary dark:border-white/[0.06] dark:bg-white/[0.04] dark:hover:border-white/[0.12] dark:hover:bg-white/[0.08]"
+        className={
+          colorEntry
+            ? "inline-flex items-center gap-2 rounded-full border border-transparent py-1 pl-3 pr-1 text-sm font-medium transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:hover:brightness-110"
+            : "inline-flex items-center gap-2 rounded-full border border-border bg-secondary/60 py-1 pl-3 pr-1 text-sm font-medium text-foreground transition-colors hover:border-foreground/15 hover:bg-secondary dark:border-white/[0.06] dark:bg-white/[0.04] dark:hover:border-white/[0.12] dark:hover:bg-white/[0.08]"
+        }
+        style={colorEntry ? colorStyle : undefined}
         href={`/dashboard/tags/${id}`}
         data-id={id}
         draggable={false}
         prefetch={false}
       >
         {name}
-        <span className="min-w-6 rounded-full bg-background px-1.5 py-0.5 text-center text-xs tabular-nums text-muted-foreground transition-colors group-hover:text-foreground dark:bg-white/[0.06]">
+        <span
+          className={
+            colorEntry
+              ? "min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs tabular-nums"
+              : "min-w-6 rounded-full bg-background px-1.5 py-0.5 text-center text-xs tabular-nums text-muted-foreground transition-colors group-hover:text-foreground dark:bg-white/[0.06]"
+          }
+          style={
+            colorEntry
+              ? { backgroundColor: colorEntry.fg, color: colorEntry.bg }
+              : undefined
+          }
+        >
           {count}
         </span>
       </Link>

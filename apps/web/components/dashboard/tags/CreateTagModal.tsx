@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -22,7 +23,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { toast } from "@/components/ui/sonner";
+import { TagColorPicker } from "@/components/ui/tag-color-picker";
 import { useTranslation } from "@/lib/i18n/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
@@ -30,6 +33,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { useCreateTag } from "@karakeep/shared-react/hooks/tags";
+import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 
 const formSchema = z.object({
   name: z.string().trim().min(1, "Tag name is required"),
@@ -38,6 +42,9 @@ const formSchema = z.object({
 export function CreateTagModal() {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const colorLabelId = useId();
+  const [color, setColor] = useState(() => suggestTagColor(""));
+  const [picked, setPicked] = useState(false);
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -46,6 +53,19 @@ export function CreateTagModal() {
     },
   });
 
+  const nameValue = form.watch("name");
+
+  useEffect(() => {
+    if (!picked) {
+      setColor(suggestTagColor(nameValue ?? ""));
+    }
+  }, [nameValue, picked]);
+
+  const resetColorState = () => {
+    setPicked(false);
+    setColor(suggestTagColor(""));
+  };
+
   const { mutate: createTag, isPending } = useCreateTag({
     onSuccess: () => {
       toast({
@@ -53,6 +73,7 @@ export function CreateTagModal() {
       });
       setOpen(false);
       form.reset();
+      resetColorState();
     },
     onError: (e) => {
       if (e.data?.code === "BAD_REQUEST") {
@@ -86,6 +107,7 @@ export function CreateTagModal() {
         setOpen(isOpen);
         if (!isOpen) {
           form.reset();
+          resetColorState();
         }
       }}
     >
@@ -95,11 +117,12 @@ export function CreateTagModal() {
           {t("tags.create_tag")}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent size="lg">
         <Form {...form}>
           <form
+            className="contents"
             onSubmit={form.handleSubmit((values) => {
-              createTag(values);
+              createTag({ name: values.name, color });
             })}
           >
             <DialogHeader>
@@ -108,25 +131,43 @@ export function CreateTagModal() {
                 {t("tags.create_tag_description")}
               </DialogDescription>
             </DialogHeader>
-            <div className="py-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("tags.tag_name")}</FormLabel>
-                    <FormControl>
-                      <Input
-                        placeholder={t("tags.enter_tag_name")}
-                        autoFocus
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+            <DialogBody>
+              <div className="py-4">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t("tags.tag_name")}</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder={t("tags.enter_tag_name")}
+                          autoFocus
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="pb-4">
+                <Label id={colorLabelId} className="mb-2 block">
+                  {t("tags.tag_color")}
+                </Label>
+                <TagColorPicker
+                  value={color}
+                  onChange={(value) => {
+                    if (value !== null) {
+                      setColor(value);
+                      setPicked(true);
+                    }
+                  }}
+                  includeNoColor={false}
+                  labelId={colorLabelId}
+                />
+              </div>
+            </DialogBody>
             <DialogFooter>
               <DialogClose asChild>
                 <Button type="button" variant="outline">
