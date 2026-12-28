@@ -3,6 +3,15 @@ import { beforeEach, describe, expect, test } from "vitest";
 
 import { bookmarkTags, tagsOnBookmarks } from "@karakeep/db/schema";
 import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import {
+  zBookmarkTagSchema,
+  zGetTagResponseSchema,
+  zTagBasicSchema,
+} from "@karakeep/shared/types/tags";
+import {
+  TAG_PALETTE,
+  suggestTagColor,
+} from "@karakeep/shared/utils/tagPalette";
 
 import type { CustomTestContext } from "../testUtils";
 import { defaultBeforeEach } from "../testUtils";
@@ -793,5 +802,153 @@ describe("Tags Routes", () => {
       where: eq(bookmarkTags.id, updated.id),
     });
     expect(row?.name).toBe("bar");
+  });
+
+  describe("tag colour", () => {
+    test<CustomTestContext>("create suggests a deterministic colour per name", async ({
+      apiCallers,
+    }) => {
+      const api1 = apiCallers[0].tags;
+      const api2 = apiCallers[1].tags;
+
+      const tag1 = await api1.create({ name: "colourful" });
+      const tag2 = await api2.create({ name: "colourful" });
+
+      expect(tag1.color).toBe(suggestTagColor("colourful"));
+      expect(tag2.color).toBe(tag1.color);
+      expect(TAG_PALETTE.some((entry) => entry.bg === tag1.color)).toBe(true);
+    });
+
+    test<CustomTestContext>("create stores an explicit colour and rejects invalid ones", async ({
+      apiCallers,
+      db,
+    }) => {
+      const api = apiCallers[0].tags;
+
+      const tag = await api.create({ name: "explicit", color: "#123456" });
+      expect(tag.color).toBe("#123456");
+      const row = await db.query.bookmarkTags.findFirst({
+        where: eq(bookmarkTags.id, tag.id),
+      });
+      expect(row?.color).toBe("#123456");
+
+      for (const bad of ["red", "#12345", "#1234567"]) {
+        await expect(
+          api.create({ name: `bad-${bad}`, color: bad }),
+        ).rejects.toThrow();
+        const badRow = await db.query.bookmarkTags.findFirst({
+          where: eq(bookmarkTags.name, `bad-${bad}`),
+        });
+        expect(badRow).toBeUndefined();
+      }
+    });
+
+    test<CustomTestContext>("attach-by-name assigns the suggested colour", async ({
+      apiCallers,
+    }) => {
+      const bookmarksApi = apiCallers[0].bookmarks;
+
+      const bookmark = await bookmarksApi.createBookmark({
+        url: "https://example.com/attach-colour",
+        type: BookmarkTypes.LINK,
+      });
+
+      await bookmarksApi.updateTags({
+        bookmarkId: bookmark.id,
+        attach: [{ tagName: "brand-new-attach" }],
+        detach: [],
+      });
+
+      const updated = await bookmarksApi.getBookmark({
+        bookmarkId: bookmark.id,
+        includeContent: false,
+      });
+      const tag = updated.tags.find((t) => t.name === "brand-new-attach");
+      expect(tag).toBeDefined();
+      expect(tag!.color).toBe(suggestTagColor("brand-new-attach"));
+    });
+
+    test<CustomTestContext>("update changes or clears colour independently of name", async ({
+      apiCallers,
+    }) => {
+      const tagsApi = apiCallers[0].tags;
+      const bookmarksApi = apiCallers[0].bookmarks;
+
+      const created = await tagsApi.create({ name: "recolor-me" });
+      const suggested = suggestTagColor("recolor-me");
+      expect(created.color).toBe(suggested);
+
+      const bookmark = await bookmarksApi.createBookmark({
+        url: "https://example.com/recolor",
+        type: BookmarkTypes.LINK,
+      });
+      await bookmarksApi.updateTags({
+        bookmarkId: bookmark.id,
+        attach: [{ tagId: created.id }],
+        detach: [],
+      });
+
+      const renamed = await tagsApi.update({
+        tagId: created.id,
+        name: "renamed-still-coloured",
+      });
+      expect(renamed.color).toBe(suggested);
+
+      const recoloured = await tagsApi.update({
+        tagId: created.id,
+        color: "#abcdef",
+      });
+      expect(recoloured.color).toBe("#abcdef");
+
+      const fetched = await tagsApi.get({ tagId: created.id });
+      expect(fetched.color).toBe("#abcdef");
+
+      const listed = await tagsApi.list();
+      expect(listed.tags.find((t) => t.id === created.id)?.color).toBe(
+        "#abcdef",
+      );
+
+      const savedBookmark = await bookmarksApi.getBookmark({
+        bookmarkId: bookmark.id,
+        includeContent: false,
+      });
+      expect(savedBookmark.tags.find((t) => t.id === created.id)?.color).toBe(
+        "#abcdef",
+      );
+
+      const cleared = await tagsApi.update({ tagId: created.id, color: null });
+      expect(cleared.color).toBeNull();
+      const clearedFetched = await tagsApi.get({ tagId: created.id });
+      expect(clearedFetched.color).toBeNull();
+
+      const clearedBookmark = await bookmarksApi.getBookmark({
+        bookmarkId: bookmark.id,
+        includeContent: false,
+      });
+      expect(clearedBookmark.tags.find((t) => t.id === created.id)?.color).toBe(
+        null,
+      );
+    });
+
+    test("responses without color parse under the response schemas", () => {
+      expect(
+        zTagBasicSchema.parse({ id: "tag-1", name: "legacy" }).color,
+      ).toBeUndefined();
+      expect(
+        zBookmarkTagSchema.parse({
+          id: "tag-1",
+          name: "legacy",
+          attachedBy: "human",
+        }).color,
+      ).toBeUndefined();
+      expect(
+        zGetTagResponseSchema.parse({
+          id: "tag-1",
+          name: "legacy",
+          numBookmarks: 0,
+          numBookmarksByAttachedType: { ai: 0, human: 0 },
+        }).color,
+      ).toBeUndefined();
+    });
   });
 });

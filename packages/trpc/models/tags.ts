@@ -23,6 +23,7 @@ import {
   zUpdateTagRequestSchema,
 } from "@karakeep/shared/types/tags";
 import { switchCase } from "@karakeep/shared/utils/switch";
+import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 
 import { AuthedContext } from "..";
 
@@ -64,6 +65,7 @@ export class Tag {
         .insert(bookmarkTags)
         .values({
           name: input.name,
+          color: input.color ?? suggestTagColor(input.name),
           userId: ctx.user.id,
         })
         .returning();
@@ -109,6 +111,7 @@ export class Tag {
       .select({
         id: bookmarkTags.id,
         name: bookmarkTags.name,
+        color: bookmarkTags.color,
         countAttachedByAi: countAi.as("countAttachedByAi"),
         countAttachedByHuman: countHuman.as("countAttachedByHuman"),
         count: countAny.as("count"),
@@ -126,7 +129,7 @@ export class Tag {
             : undefined,
         ),
       )
-      .groupBy(bookmarkTags.id, bookmarkTags.name)
+      .groupBy(bookmarkTags.id, bookmarkTags.name, bookmarkTags.color)
       .orderBy(
         ...switchCase(sortBy, {
           name: [asc(sql`lower(${bookmarkTags.name})`)],
@@ -172,6 +175,7 @@ export class Tag {
       tags: tags.map((t) => ({
         id: t.id,
         name: t.name,
+        color: t.color,
         numBookmarks: t.count,
         numBookmarksByAttachedType: {
           ai: t.countAttachedByAi,
@@ -342,6 +346,7 @@ export class Tag {
         .update(bookmarkTags)
         .set({
           name: input.name,
+          ...(input.color !== undefined ? { color: input.color } : {}),
         })
         .where(
           and(
@@ -413,6 +418,7 @@ export class Tag {
       .select({
         id: bookmarkTags.id,
         name: bookmarkTags.name,
+        color: bookmarkTags.color,
         attachedBy: tagsOnBookmarks.attachedBy,
         count: count(),
       })
@@ -424,7 +430,7 @@ export class Tag {
           eq(bookmarkTags.userId, this.ctx.user.id),
         ),
       )
-      .groupBy(tagsOnBookmarks.attachedBy);
+      .groupBy(tagsOnBookmarks.attachedBy, bookmarkTags.color);
 
     if (res.length === 0) {
       throw new TRPCError({ code: "NOT_FOUND" });
@@ -433,6 +439,7 @@ export class Tag {
     return {
       id: res[0].id,
       name: res[0].name,
+      color: res[0].color,
       ...Tag._aggregateStats(res),
     };
   }
@@ -441,6 +448,7 @@ export class Tag {
     return {
       id: this.tag.id,
       name: this.tag.name,
+      color: this.tag.color,
     };
   }
 }

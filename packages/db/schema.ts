@@ -515,6 +515,7 @@ export const bookmarkTags = sqliteTable(
       .primaryKey()
       .$defaultFn(() => createId()),
     name: text("name").notNull(),
+    color: text("color"),
     normalizedName: text("normalizedName").generatedAlwaysAs(
       (): SQL =>
         // This function needs to be in sync with the tagNormalizer function in tagging.ts

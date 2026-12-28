@@ -224,6 +224,10 @@
                     "ai",
                     "human"
                   ]
+                },
+                "color": {
+                  "type": "string",
+                  "nullable": true
                 }
               },
               "required": [
@@ -717,6 +721,10 @@
           },
           "name": {
             "type": "string"
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
           },
           "numBookmarks": {
             "type": "number"
@@ -3296,6 +3304,10 @@
                 "properties": {
                   "name": {
                     "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-f]{6}$/i"
                   }
                 },
                 "required": [
@@ -3318,6 +3330,10 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "color": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -3464,6 +3480,11 @@
                 "properties": {
                   "name": {
                     "type": "string"
+                  },
+                  "color": {
+                    "type": "string",
+                    "nullable": true,
+                    "pattern": "^#[0-9a-f]{6}$/i"
                   }
                 }
               }
@@ -3483,6 +3504,10 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "color": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [

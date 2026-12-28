@@ -9,8 +9,13 @@ const zTagNameSchemaWithValidation = z
   .transform((s) => normalizeTagName(s).trim())
   .pipe(z.string().min(1));
 
+export const tagColorSchema = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/i, "Color must be a #rrggbb hex string");
+
 export const zCreateTagRequestSchema = z.object({
   name: zTagNameSchemaWithValidation,
+  color: tagColorSchema.optional(),
 });
 
 export const zAttachedByEnumSchema = z.enum(["ai", "human"]);
@@ -19,12 +24,14 @@ export const zBookmarkTagSchema = z.object({
   id: z.string(),
   name: z.string(),
   attachedBy: zAttachedByEnumSchema,
+  color: z.string().nullable().optional(),
 });
 export type ZBookmarkTags = z.infer<typeof zBookmarkTagSchema>;
 
 export const zGetTagResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
+  color: z.string().nullable().optional(),
   numBookmarks: z.number(),
   numBookmarksByAttachedType: z.record(zAttachedByEnumSchema, z.number()),
 });
@@ -33,11 +40,13 @@ export type ZGetTagResponse = z.infer<typeof zGetTagResponseSchema>;
 export const zUpdateTagRequestSchema = z.object({
   tagId: z.string(),
   name: zTagNameSchemaWithValidation.optional(),
+  color: tagColorSchema.nullable().optional(),
 });
 
 export const zTagBasicSchema = z.object({
   id: z.string(),
   name: z.string(),
+  color: z.string().nullable().optional(),
 });
 export type ZTagBasic = z.infer<typeof zTagBasicSchema>;
 

@@ -28,6 +28,7 @@ import logger from "@karakeep/shared/logger";
 import { buildImagePrompt } from "@karakeep/shared/prompts";
 import { buildTextPrompt } from "@karakeep/shared/prompts.server";
 import { DequeuedJob, EnqueueOptions } from "@karakeep/shared/queueing";
+import { suggestTagColor } from "@karakeep/shared/utils/tagPalette";
 import { RuleEngine } from "@karakeep/trpc/lib/ruleEngine";
 import { Bookmark } from "@karakeep/trpc/models/bookmarks";
 import { WebhooksService } from "@karakeep/trpc/models/webhooks.service";
@@ -412,7 +413,7 @@ async function inferTags(
   }
 }
 
-async function connectTags(
+export async function connectTags(
   bookmarkId: string,
   inferredTags: string[],
   userId: string,
@@ -466,6 +467,7 @@ async function connectTags(
           .values(
             notFoundTagNames.map((t) => ({
               name: t,
+              color: suggestTagColor(t),
               userId,
             })),
           )
