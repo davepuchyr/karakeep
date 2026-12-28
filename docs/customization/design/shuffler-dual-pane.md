@@ -380,9 +380,12 @@ existing `gap-2`:
 [pl-3] [type icon 16] [privacy 16] [title flex-1] … [actions] [meta] [date] [toolbar]
 ```
 
-Title `x` is then `12 + 16 + 8 + 16 + 8 = 60px` for **every** compact row. The row still fits: at 1280 the
-pane content is 303px and the fixed right-hand cluster is `meta` (`hidden sm:flex`, max 30%) + `5.5rem` date
-+ toolbar, leaving ≈ 100px for a clamped title — narrow, and unchanged by whether the row is private.
+Title `x` is then `12 + 16 + 8 + 16 + 8 = 60px` for **every** compact row. The row does **not** fit as drawn
+at 1280 or 1440: measured in the app at `73978dd1` a 1280 compact row is 294px (content box 276) and the fixed
+cluster — type icon 16 + privacy 16 + hover-actions slot 96 + domain footer 82.8 + date 88 + toolbar 64 — is
+already over the box, so the title renders at 0px and the row overflows by 131px (73px at 1440); from 1920 the
+row fits (row 614, title 163). Record `t_bb2e08f1` hides the URL domain text and the date in dual-pane compact
+rows so the tags slot fits (see `compact-tag-overflow.md` §1.4).
 
 Do **not** put the slot before the favicon: it would separate the type icon from the title and create a
 floating 16px hole at the row's leading edge.

@@ -3,10 +3,13 @@
 Status: design artifact for review · Date: 2026-12-28
 Governing contract: kanban record `t_7c9cfd7a` (D1–D6, contract, acceptance) + archived record `t_2eaa744a`
 (its D1 renderer, D2 `showTags`, D3 placement, D5 gate and D6 interaction still stand; its D4 fade sentence is
-superseded).
+superseded) + record `t_bb2e08f1` (dual-pane compact variant: the URL domain text and the date are hidden there
+and the slot shows without the 832px gate — amends §1.1–§1.3, §4.5, §8.1 M14, §8.2 S10 and §10 of this
+document).
 Scope: the presentation of the compact row's tag overflow only — the `+N` chip and the hidden-tags pop-up. This
 document writes **no code** and re-decides nothing in D1–D6: whole chips only, `+N` = hidden count, the pop-up
-lists the hidden tags only, the 832px gate stays. Every class named below either exists in the tree at
+lists the hidden tags only, the 832px gate stays for single-pane rows (amended by `t_bb2e08f1` for dual-pane
+compact rows, §1.4). Every class named below either exists in the tree at
 `5b31f025` or is named here for the coder card `t_cfcc33ea` to create; colours are existing theme tokens only.
 
 ## 0. How to read this document
@@ -57,21 +60,23 @@ The row's tags slot renders, left to right: the visible prefix chips (whole chip
 bookmark) and then, only when `N = bookmark.tags.length − shown.length ≥ 1`, the `+N` button. One
 `flex items-center gap-1` (4px) line, same as today. No fade mask, no half chip: the wrapper loses
 `[mask-image:…]` (D1) and nothing is clipped mid-chip because the fit rule (D4) never places a chip that does
-not fit. The slot is still hidden below the 832px content-box gate.
+not fit. The slot is still hidden below the 832px content-box gate in single-pane rows; dual-pane compact rows
+show it at every width (§1.4).
 
 ### 1.2 The `+N` chip is the last flex item
 
 - `shrink-0` so the count chip itself can never be squeezed or truncated.
 - It has no `::after` tap-target expansion: the `max-sm:after:*` 44px hack on `TagList` chips is viewport-keyed
-  and does not apply here; the slot only exists at ≥ 832px of row content box (desktop).
+  and does not apply here; in single-pane rows the slot only exists at ≥ 832px of row content box, and
+  dual-pane compact rows are desktop-only too (dual mode needs ≥ 1280).
 - It is the row's only new tab stop. In DOM order the slot sits after `<CompactRowActions>` (`:831`) and before
   the domain footer (`:837`), so the row's tab order becomes: title link → `+N` → options menu. (The domain
   footer's `FooterLinkURL` is `tabIndex={-1}`, `FooterLinkURL.tsx:33`, so it is not a tab stop.) The visible
   tag chips stay `tabIndex={-1}`.
 
-### 1.3 Gate (unchanged)
+### 1.3 Gate (single-pane rows)
 
-The slot renders only when the row's **content box** is ≥ 52rem = **832px**. Row content box =
+In single-pane rows the slot renders only when the row's **content box** is ≥ 52rem = **832px**. Row content box =
 row width − 16 (`pl-3` 12 + `pr-1` 4). Below 1280 (`xl`) the sidebar is `w-60` = **240px**, not 288, so the
 content box there is `viewport − 240 − 8 − 2 − 32 − 16 = viewport − 298`; the gate is reached at viewport
 **1130**. At and above 1280 the sidebar is `xl:w-72` = 288px and the content box is `viewport − 346`:
@@ -84,12 +89,45 @@ content box there is `viewport − 240 − 8 − 2 − 32 − 16 = viewport − 
 | **1130** (threshold) | 1130 − 282 = 848 | 832 | yes, exactly at the gate |
 | 1129 | 847 | 831 | **no** — one px below |
 | 390 (phone) | below gate | < 832 | **no** — no tags, no `+N`, no pop-up |
-| 1280 dual pane | 303 | 271 | **no** |
-| 1440 dual pane | 383 | 351 | **no** |
+| 1280 dual pane (compact) | 294 | 276 | single-pane gate: **no**; dual-pane compact: yes (§1.4) |
+| 1440 dual pane (compact) | 374 | 356 | single-pane gate: **no**; dual-pane compact: yes (§1.4) |
+| 1920 dual pane (compact) | 614 | 596 | single-pane gate: **no**; dual-pane compact: yes (§1.4) |
+| 2560 dual pane (compact) | 934 | 916 | yes (916 ≥ 832) — the slot already renders today |
 
 So there is **no phone design**: at 390 the slot does not render at all and the `+N` chip and its pop-up
-never exist in the DOM (D5 of `t_2eaa744a`, acceptance 7). Dual-pane row widths are the record's probe numbers
-(303 / 383).
+never exist in the DOM (D5 of `t_2eaa744a`, acceptance 7). The dual-pane row widths are measured in the running
+app at `73978dd1` (`t_bb2e08f1` premise table): 294 / 374 / 614 / 934 at 1280 / 1440 / 1920 / 2560; the earlier
+probe's 303 / 383 omitted the row's 1px border and the scrollbar gutter.
+
+### 1.4 Dual-pane compact variant (record `t_bb2e08f1`)
+
+In the dual-pane layout (`useDualLayout()` true, compact layout) the row keeps the same chips, `+N` chip and
+pop-up, and changes what sits beside them (D1–D6 of `t_bb2e08f1`):
+
+- **The 832px gate does not apply.** The slot wrapper is `flex` at every dual-pane width: `CompactView` reads
+  `useDualLayout()` and sets `data-dual-compact="true"` on the row root. The fit rule (D4) still decides how many
+  chips fit; when not even the `+N` chip fits, the slot renders nothing (D4 of `t_bb2e08f1`).
+- **The URL domain text is hidden, the link icon stays.** `FooterLinkURL`'s domain span is `sr-only`
+  (`group-data-[dual-compact=true]:sr-only`): the footer becomes the 12px `ExternalLink` glyph link (tooltip
+  `Open original`, accessible name still the domain text, `tabIndex={-1}`). Measured footer width 82.8px at
+  1280 and 105.1px at 1440+ before, 12px after.
+- **The date column is not rendered** (`w-[5.5rem]`, 88px) in dual-pane compact rows.
+- **Everything else is unchanged**: favicon, privacy column, hover-actions slot (96px, in flow), toolbar, and
+  the title (`flex-1 min-w-0`, which keeps the remainder and can be 0).
+
+Available width for the slot after the change (fit rule of D4, title at 0; measured at `73978dd1`, 1512 / 1728
+computed from the linear row width):
+
+| Dual-pane viewport | Row | Content box | Available | 2-tag seed row [research, docs] renders |
+|---:|---:|---:|---:|---|
+| 1280 | 294 | 276 | 24 | nothing (row fits, title 24px) |
+| 1440 | 374 | 356 | 104 | `+2` alone (42.53) |
+| 1512 | 410 | 392 | 140 | both chips (135.97) |
+| 1728 | 518 | 500 | 248 | both chips (135.97) |
+| 1920 | 614 | 596 | 344 | both chips (135.97) |
+| 2560 | 934 | 916 | 664 | both chips (135.97) |
+
+The pop-up is portaled, so the pane's `overflow-hidden` does not clip it even in a 294px row.
 
 ---
 
@@ -365,11 +403,12 @@ PopoverContent            w-72 p-4                                  288px panel,
 |---|---|---|---|
 | 1280 single pane | 934px content box | shown; budget 500px | `end`-aligned at x = 977, spans 689…977, top = row top + 35 |
 | 1440 single pane | 1094px content box | shown; budget 660px | `end`-aligned at x = 1137, spans 849…1137, top = row top + 35 |
-| 1280 dual pane | 271px content box | **hidden** (gate) | never opens — no `+N` exists |
-| 1440 dual pane | 351px content box | **hidden** (gate) | never opens |
+| 1280 dual pane (compact) | 276px content box | shown (§1.4) | `end`-aligned to the chip; portaled, inside the viewport |
+| 1440 dual pane (compact) | 356px content box | shown (§1.4) | same |
 | 390 phone | far below 832 | **hidden** (gate) | never opens |
 
-There is no phone or narrow-row pop-up design because the trigger does not exist there.
+There is no phone pop-up design because the trigger does not exist there. Dual-pane compact rows do have the
+pop-up (§1.4).
 
 ### 4.6 Accessibility of the content
 
@@ -595,7 +634,7 @@ desktop; both themes. "Check" is what the coder reads or measures.
 | M11 | Focus rings | keyboard focus on the `+N` and on a pop-up chip | `+N`: inset 2px `--foreground` ring, no ring pixels outside the 22px box; pop-up chip: 2px `--foreground` ring with 2px `--popover` offset, visible in light and dark |
 | M12 | Tab order / travel | Tab through the row, then into the panel | title → `+N` → options (the domain footer is `tabIndex={-1}`, not a tab stop); keyboard focus on `+N` opens; Tab → first hidden chip; Tab cycles chips; Esc closes and focus is back on `+N`; Shift+Tab from `+N` closes and leaves the row; a mouse click on `+N` does not double-fire open→close |
 | M13 | Timing | instrument the handlers (or watch the `data-state`) | pointer enter → open after ≈150ms (not before); pointer leave → close after ≈200ms; re-enter within 200ms keeps it open; focus → open at once; Esc/focus-out → closed immediately |
-| M14 | Gate | resize across the 832px content-box threshold; 390 viewport; dual pane | below the gate: no chips, no `+N`, no panel in the DOM; `showTags` off: same; untagged rows unchanged |
+| M14 | Gate | resize across the 832px content-box threshold; 390 viewport; dual-pane compact at 1280 / 1440 | single-pane rows: below the gate no chips, no `+N`, no panel in the DOM; 390 same; dual-pane compact: slot shown at 1280 and 1440 (§1.4), nothing rendered at 1280 (24px available), `+N` alone at 1440; `showTags` off: same; untagged rows unchanged |
 | M15 | Accessible name | accessibility tree / `aria-label` | button name `"3 more tags"` (`"1 more tag"` for one hidden tag), `aria-expanded` toggles, `aria-haspopup="dialog"`, `aria-controls` points at the content id |
 | M16 | Chips in the panel | DOM + computed style | same `TagList` markup as the row (same classes, `tagColorStyle` inline style on coloured chips, `href="/dashboard/tags/<id>"`, `tabIndex="-1"`), `bookmark.tags` order, non-owner renders `<span>`s |
 
@@ -614,9 +653,11 @@ Light and dark for every frame; before = `5b31f025`, after = branch.
 | S7 | Keyboard focus on first hidden chip | 1280 | Tab from `+N` | focus ring on the chip inside the panel; chip is a link |
 | S8 | Many hidden tags (scroll) | 1280 | ≥ 20 hidden tags | panel capped at 196px, six rows visible, scrollbar, chips wrap |
 | S9 | Collision flip | 1280 | row near the viewport bottom | panel flips above the row; the row's chip band is still uncovered |
-| S10 | No `+N` on gate surfaces | 1280 dual pane, 1440 dual pane, 390 phone | — | no tag slot, no `+N`, no panel |
+| S10 | No `+N` on gate surfaces | 390 phone; a single-pane window below 1130 | — | no tag slot, no `+N`, no panel |
 | S11 | Coloured + neutral mix in the pop-up | 1280 | hidden set with stored colours + neutral tags | `tagColorStyle` fills; neutral chips as in the row |
 | S12 | `showTags` off / untagged row | 1280 | — | unchanged from `5b31f025` |
+| S13 | Dual-pane compact, tagged rows | 1280, 1440, 1920 dual pane | 2-tag and 3-tag seed rows | 12px icon-only footer link (no domain text), no date; 1440 `+2` / `docs` + `+2`, 1280 no slot chip (row fits), 1920 both chips; row 40px, no overflow |
+| S14 | Dual-pane compact pop-up | 1440 dual pane | hover `+N` | hidden tags only; panel opens inside the viewport, portaled, not clipped by the pane; row chips uncovered |
 
 ---
 
@@ -657,9 +698,16 @@ What the implementation must carry from this spec (the behaviour itself is D1–
   in §5.5, `onPointerEnter`/`onPointerLeave` on both the trigger and the content.
 - **Copy** — `en/translation.json` under `tags`: `more_tags_one` = `{{count}} more tag`, `more_tags_other` =
   `{{count}} more tags` (§7); no other locale, no other key.
-- **Verify** — §8.1 M1–M16 and §8.2 S1–S12, light and dark, 1280 and 1440 single pane, plus 390 phone and
-  1280/1440 dual pane for the gate (M14/S10). The dev-environment seed data, not hand-made data.
-- **Not in this spec** — the fit measurement loop (D4), the removal of the slot's mask (D1), the 832px gate and
-  `showTags` (unchanged), and anything outside `CompactTagRow.tsx` + the `CompactView` slot + the two keys.
+- **Verify** — §8.1 M1–M16 and §8.2 S1–S12, light and dark, 1280 and 1440 single pane, plus 390 phone and a
+  single-pane window below 1130 for the gate (M14/S10), and 1280 / 1440 / 1920 dual pane for §1.4 (S13, S14).
+  The dev-environment seed data, not hand-made data.
+- **Dual-pane compact variant (record `t_bb2e08f1`, §1.4)** — `CompactView` reads `useDualLayout()`, sets
+  `data-dual-compact="true"` on the row root, renders the slot wrapper without the 832px gate, and does not
+  render the date column; `FooterLinkURL`'s domain span gets `group-data-[dual-compact=true]:sr-only`;
+  `CompactTagRow` renders nothing when not even the `+N` chip fits. Verify M14 and S10, S13, S14 at 1280 / 1440
+  / 1920 dual pane, light and dark.
+- **Not in this spec** — the fit measurement loop (D4), the removal of the slot's mask (D1), the 832px gate
+  (single-pane rows) and `showTags` (unchanged), and anything outside `CompactTagRow.tsx` + the `CompactView`
+  slot + `FooterLinkURL.tsx` + the two keys.
 
 Unresolved items: none.
