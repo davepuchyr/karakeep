@@ -474,3 +474,40 @@ Additional acceptance criteria:
   `is:archived` qualifier still applies.
 - **AC-C26** `lists.stats` stays one grouped count query plus one settings lookup, independent of list count.
 - **AC-C27** Private-reveal toggling updates header and sidebar counts without a hard reload.
+
+---
+
+## 13. Amendment — a tag carries a background colour (`adr/0013`, 2026-12-28)
+
+Owner request (`t_ef986066`): *"Suggest a color on tag creation and display a color picker. Use a pallette that
+has hundreds of colors that are discernable to the human eye."*
+
+Rule: a tag may store a background colour — nullable `bookmarkTags.color` (`#rrggbb`), `NULL` meaning today's
+neutral look. The palette is a committed constant of 593 OKLCH-derived swatches (min pairwise OKLab ΔE ≥ 0.03,
+each paired with black/white text at WCAG ≥ 4.5:1) in `packages/shared/utils/tagPalette.ts`. Every insert
+site stores `suggestTagColor(name)` when no colour is supplied; `tags.update` can set or clear it; the colour
+paints on every web surface that renders a tag chip; mobile, extension, CLI and MCP stay neutral. The picker
+appears on creation (suggestion pre-selected) and in the tag edit dialog (with "No colour").
+
+Amended expectation (`adr/0007` AC-D5; Scope "No drizzle migration … no change to the v1 REST API"): this is
+the fork's second controlled divergence outside `apps/web` — one additive nullable column, additive optional
+`color` fields in the tag payload/request schemas, and the suggestion at the three insert sites. The hunk
+stays minimal and self-contained for rebases, as `adr/0011` D-4 required.
+
+Additional acceptance criteria (full list in the record `t_ef986066`):
+
+- **AC-E1** `bookmarkTags.color` is nullable; existing rows are `NULL` after the migration and render exactly as
+  before in light and dark mode.
+- **AC-E2** `TAG_PALETTE` has 593 unique `#rrggbb` entries, every pair at least ΔE 0.03 apart in OKLab, every
+  entry's text colour at WCAG ≥ 4.5:1; `suggestTagColor(name)` is deterministic over the normalised name.
+- **AC-E3** A tag created with no colour — via the create dialog, via attach-by-name in the tag editor, or by
+  the AI tagging worker — is stored with `suggestTagColor(name)`.
+- **AC-E4** `tags.create({name})` against the new server succeeds and returns a `color`; a response lacking
+  `color` parses and renders neutral (two-way compatibility).
+- **AC-E5** Every web surface that renders a tag chip shows the stored colour with its paired text colour,
+  including AI-attached chips in the bookmark tag editor (`Sparkles` stays the AI marker); uncoloured tags keep
+  today's classes.
+- **AC-E6** The create dialog pre-selects the suggested swatch and lets the owner pick another; the tag edit
+  dialog shows the stored colour, lets the owner change it, and its "No colour" swatch clears it to `NULL`.
+- **AC-E7** No file under `apps/mobile/`, `apps/browser-extension/`, `apps/mcp/` or `apps/cli/` changes for this
+  feature.
