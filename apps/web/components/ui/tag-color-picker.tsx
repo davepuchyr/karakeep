@@ -1,5 +1,6 @@
 "use client";
 
+/* oxlint-disable jsx-a11y/role-supports-aria-props -- aria-description is required on disabled swatches by the tag colour spec (§2.4.1); the jsx-a11y rule predates ARIA 1.3 */
 import * as React from "react";
 import { useTranslation } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
@@ -12,21 +13,27 @@ import {
 
 type PickerValue = string | null;
 
+const EMPTY_DISABLED_COLORS: ReadonlySet<string> = new Set();
+
 /**
  * Swatch grid over the shared palette. Selection is a plain value: a palette
  * hex, or null for "No colour" when that option is offered. Keyboard model is
  * a roving tabindex over the whole radiogroup ("No colour" is index -1).
+ * Colours in `disabledColors` stay in their grid cell but are inert and are
+ * skipped by the keyboard model; the selected swatch is never disabled.
  */
 export function TagColorPicker({
   value,
   onChange,
   includeNoColor = false,
   labelId,
+  disabledColors = EMPTY_DISABLED_COLORS,
 }: {
   value: PickerValue;
   onChange: (value: PickerValue) => void;
   includeNoColor?: boolean;
   labelId?: string;
+  disabledColors?: ReadonlySet<string>;
 }) {
   const { t } = useTranslation();
   const gridRef = React.useRef<HTMLDivElement>(null);
@@ -35,6 +42,11 @@ export function TagColorPicker({
 
   const minIndex = includeNoColor ? -1 : 0;
   const maxIndex = TAG_PALETTE.length - 1;
+
+  const disabledSet = React.useMemo(
+    () => new Set(Array.from(disabledColors, (color) => color.toLowerCase())),
+    [disabledColors],
+  );
 
   const selectedIndex = React.useMemo(() => {
     if (value === null) {
@@ -47,18 +59,54 @@ export function TagColorPicker({
     return TAG_PALETTE.findIndex((candidate) => candidate.bg === entry.bg);
   }, [value, includeNoColor]);
 
-  // The roving cell follows the selection, except while arrow keys move focus
-  // without changing it. That override is tied to the value it was made for, so
-  // an external value change (typing a name) hands the roving cell back to the
-  // newly selected swatch without an effect.
-  const derivedFocusIndex =
-    selectedIndex >= minIndex ? selectedIndex : minIndex;
+  const isDisabledCell = React.useCallback(
+    (index: number) => {
+      if (index < 0 || index >= TAG_PALETTE.length) {
+        return false;
+      }
+      const bg = TAG_PALETTE[index].bg;
+      return disabledSet.has(bg.toLowerCase()) && bg !== value;
+    },
+    [disabledSet, value],
+  );
+
+  const isEnabledCell = React.useCallback(
+    (index: number) => {
+      if (index === -1) {
+        return includeNoColor;
+      }
+      if (index < minIndex || index > maxIndex) {
+        return false;
+      }
+      return !isDisabledCell(index);
+    },
+    [includeNoColor, minIndex, maxIndex, isDisabledCell],
+  );
+
+  // The roving tab stop is always an enabled cell: the selected swatch if it
+  // is enabled, else the first enabled cell in group order, else none (-2).
+  const selectedEnabled =
+    selectedIndex >= minIndex && isEnabledCell(selectedIndex);
+  const derivedFocusIndex = React.useMemo(() => {
+    if (selectedEnabled) {
+      return selectedIndex;
+    }
+    for (let i = minIndex; i <= maxIndex; i++) {
+      if (isEnabledCell(i)) {
+        return i;
+      }
+    }
+    return -2;
+  }, [selectedEnabled, selectedIndex, minIndex, maxIndex, isEnabledCell]);
+
   const [focusOverride, setFocusOverride] = React.useState<{
     value: PickerValue;
     index: number;
   } | null>(null);
   const focusedIndex =
-    focusOverride && focusOverride.value === value
+    focusOverride &&
+    focusOverride.value === value &&
+    isEnabledCell(focusOverride.index)
       ? focusOverride.index
       : derivedFocusIndex;
 
@@ -92,6 +140,9 @@ export function TagColorPicker({
 
   const focusCell = (index: number) => {
     const clamped = Math.min(Math.max(index, minIndex), maxIndex);
+    if (!isEnabledCell(clamped)) {
+      return;
+    }
     setFocusOverride({ value, index: clamped });
     const el =
       clamped === -1 ? noColorRef.current : cellRefs.current.get(clamped);
@@ -102,39 +153,61 @@ export function TagColorPicker({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const active = document.activeElement;
     const current = focusedIndex;
-    let next: number | null = null;
-    switch (e.key) {
-      case "ArrowLeft":
-        next = current - 1;
-        break;
-      case "ArrowRight":
-        next = current + 1;
-        break;
-      case "ArrowUp":
-        next = current - columnCount();
-        break;
-      case "ArrowDown":
-        next = current + columnCount();
-        break;
-      case "Home":
-        next = minIndex;
-        break;
-      case "End":
-        next = maxIndex;
-        break;
-      default:
-        return;
-    }
-    // Arrows move focus only; Enter/Space activate the button natively.
     if (
-      next === null ||
-      (active !== noColorRef.current &&
-        !Array.from(cellRefs.current.values()).includes(active as HTMLElement))
+      active !== noColorRef.current &&
+      !Array.from(cellRefs.current.values()).includes(active as HTMLElement)
     ) {
       return;
     }
+    let step: number;
+    switch (e.key) {
+      case "ArrowLeft":
+        step = -1;
+        break;
+      case "ArrowRight":
+        step = 1;
+        break;
+      case "ArrowUp":
+        step = -columnCount();
+        break;
+      case "ArrowDown":
+        step = columnCount();
+        break;
+      case "Home": {
+        e.preventDefault();
+        for (let i = minIndex; i <= maxIndex; i++) {
+          if (isEnabledCell(i)) {
+            focusCell(i);
+            break;
+          }
+        }
+        return;
+      }
+      case "End": {
+        e.preventDefault();
+        for (let i = maxIndex; i >= minIndex; i--) {
+          if (isEnabledCell(i)) {
+            focusCell(i);
+            break;
+          }
+        }
+        return;
+      }
+      default:
+        return;
+    }
+    // Arrows move focus only; Enter/Space activate the button natively. A
+    // disabled run is skipped in the direction of travel; arrows never wrap.
     e.preventDefault();
-    focusCell(next);
+    const raw = current + step;
+    let target = Math.min(Math.max(raw, minIndex), maxIndex);
+    while (target >= minIndex && target <= maxIndex && !isEnabledCell(target)) {
+      target += step;
+    }
+    if (target < minIndex || target > maxIndex || !isEnabledCell(target)) {
+      return;
+    }
+    focusCell(target);
   };
 
   return (
@@ -175,6 +248,36 @@ export function TagColorPicker({
         >
           {TAG_PALETTE.map((entry, index) => {
             const selected = value === entry.bg;
+            const disabled = isDisabledCell(index);
+            if (disabled) {
+              return (
+                <button
+                  key={entry.bg}
+                  ref={(el) => {
+                    if (el) {
+                      cellRefs.current.set(index, el);
+                    } else {
+                      cellRefs.current.delete(index);
+                    }
+                  }}
+                  type="button"
+                  role="radio"
+                  aria-checked={false}
+                  aria-label={entry.bg}
+                  aria-description={t("tags.color_in_use")}
+                  disabled
+                  tabIndex={-1}
+                  className="relative flex aspect-square w-full cursor-not-allowed items-center justify-center rounded-md border-0 p-0 ring-1 ring-inset ring-muted-foreground [background-image:linear-gradient(hsl(var(--popover)/0.5),hsl(var(--popover)/0.5))]"
+                  style={{ backgroundColor: entry.bg, color: entry.fg }}
+                >
+                  <Slash
+                    className="size-3 text-foreground max-sm:size-3.5"
+                    strokeWidth={2.5}
+                    aria-hidden
+                  />
+                </button>
+              );
+            }
             return (
               <button
                 key={entry.bg}

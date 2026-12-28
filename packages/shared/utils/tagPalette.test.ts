@@ -95,4 +95,28 @@ describe("suggestTagColor", () => {
   it("ignores case and leading hashes", () => {
     expect(suggestTagColor("##Reading")).toBe(suggestTagColor("reading"));
   });
+
+  it("collides on books and ai at palette index 211", () => {
+    expect(suggestTagColor("books")).toBe(suggestTagColor("ai"));
+    expect(suggestTagColor("ai")).toBe("#a6b86e");
+  });
+
+  it("probes forward past taken colours", () => {
+    expect(suggestTagColor("ai", new Set(["#a6b86e"]))).toBe(
+      TAG_PALETTE[212].bg,
+    );
+  });
+
+  it("wraps around the end of the palette", () => {
+    const taken = new Set([
+      ...TAG_PALETTE.slice(211).map((entry) => entry.bg),
+      ...TAG_PALETTE.slice(0, 5).map((entry) => entry.bg),
+    ]);
+    expect(suggestTagColor("ai", taken)).toBe(TAG_PALETTE[5].bg);
+  });
+
+  it("returns the hashed colour when the whole palette is taken", () => {
+    const taken = new Set(TAG_PALETTE.map((entry) => entry.bg));
+    expect(suggestTagColor("ai", taken)).toBe(TAG_PALETTE[211].bg);
+  });
 });

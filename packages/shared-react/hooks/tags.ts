@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import {
   isServer,
   keepPreviousData,
@@ -57,6 +58,24 @@ export function useTagAutocomplete<T = ZTagListResponse>(opts: {
     ),
     select: opts.select,
   });
+}
+
+export function useTagUsedColors(opts?: { enabled?: boolean }) {
+  const api = useTRPC();
+  const queryOptions = api.tags.usedColors.queryOptions();
+  const { data, isSuccess } = useQuery({
+    ...queryOptions,
+    enabled: opts?.enabled,
+    staleTime: 0,
+  });
+  const usedColors = useMemo<ReadonlySet<string>>(
+    () => new Set(data ?? []),
+    [data],
+  );
+  return {
+    usedColors,
+    isLoaded: isSuccess && data !== undefined,
+  };
 }
 
 export function useCreateTag(

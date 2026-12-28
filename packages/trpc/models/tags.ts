@@ -7,6 +7,7 @@ import {
   eq,
   gt,
   inArray,
+  isNotNull,
   notExists,
   sql,
 } from "drizzle-orm";
@@ -56,16 +57,35 @@ export class Tag {
     return new Tag(ctx, tag);
   }
 
+  static async getUsedColors(ctx: AuthedContext): Promise<string[]> {
+    const rows = await ctx.db
+      .selectDistinct({
+        color: sql<string>`lower(${bookmarkTags.color})`.as("color"),
+      })
+      .from(bookmarkTags)
+      .where(
+        and(
+          eq(bookmarkTags.userId, ctx.user.id),
+          isNotNull(bookmarkTags.color),
+        ),
+      )
+      .orderBy(sql`1`);
+    return rows.map((row) => row.color);
+  }
+
   static async create(
     ctx: AuthedContext,
     input: z.infer<typeof zCreateTagRequestSchema>,
   ): Promise<Tag> {
     try {
+      const color =
+        input.color ??
+        suggestTagColor(input.name, new Set(await Tag.getUsedColors(ctx)));
       const [result] = await ctx.db
         .insert(bookmarkTags)
         .values({
           name: input.name,
-          color: input.color ?? suggestTagColor(input.name),
+          color,
           userId: ctx.user.id,
         })
         .returning();

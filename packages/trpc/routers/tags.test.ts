@@ -805,6 +805,123 @@ describe("Tags Routes", () => {
   });
 
   describe("tag colour", () => {
+    test<CustomTestContext>("usedColors returns the caller's distinct lower-cased colours sorted", async ({
+      apiCallers,
+    }) => {
+      const api1 = apiCallers[0].tags;
+      const api2 = apiCallers[1].tags;
+
+      const auto = await api1.create({ name: "no-colour-given" });
+      expect(auto.color).toBe(suggestTagColor("no-colour-given"));
+
+      await api1.create({ name: "alpha", color: "#123456" });
+      await api1.create({ name: "beta", color: "#ABCDEF" });
+      await api1.create({ name: "alpha-dup", color: "#123456" });
+
+      const cleared = await api1.create({ name: "cleared", color: "#ff0000" });
+      await api1.update({ tagId: cleared.id, color: null });
+
+      // Another user's tags must not leak into the used set.
+      await api2.create({ name: "other-user", color: "#123456" });
+
+      const colors = await api1.usedColors();
+      expect(colors).toEqual([auto.color!, "#abcdef", "#123456"].sort());
+      expect(colors).not.toContain("#ff0000");
+      expect(new Set(colors).size).toBe(colors.length);
+
+      // Clearing the only holder removes its colour.
+      const clearedBefore = await api1.usedColors();
+      expect(clearedBefore).toContain("#abcdef");
+      const onlyBeta = await api1.list({ nameContains: "beta" });
+      await api1.update({ tagId: onlyBeta.tags[0].id, color: null });
+      expect(await api1.usedColors()).not.toContain("#abcdef");
+    });
+
+    test<CustomTestContext>("create skips a colour already in use", async ({
+      apiCallers,
+    }) => {
+      const api = apiCallers[0].tags;
+      await api.create({ name: "books", color: "#a6b86e" });
+
+      const ai = await api.create({ name: "ai" });
+      expect(ai.color).toBe(TAG_PALETTE[212].bg);
+    });
+
+    test<CustomTestContext>("attach-by-name skips a colour already in use", async ({
+      apiCallers,
+    }) => {
+      const tagsApi = apiCallers[0].tags;
+      const bookmarksApi = apiCallers[0].bookmarks;
+      await tagsApi.create({ name: "books", color: "#a6b86e" });
+
+      const bookmark = await bookmarksApi.createBookmark({
+        url: "https://example.com/attach-skip",
+        type: BookmarkTypes.LINK,
+      });
+      await bookmarksApi.updateTags({
+        bookmarkId: bookmark.id,
+        attach: [{ tagName: "ai" }],
+        detach: [],
+      });
+
+      const updated = await bookmarksApi.getBookmark({
+        bookmarkId: bookmark.id,
+        includeContent: false,
+      });
+      expect(updated.tags.find((t) => t.name === "ai")?.color).toBe(
+        TAG_PALETTE[212].bg,
+      );
+    });
+
+    test<CustomTestContext>("two colliding names in one attach-by-name batch get distinct colours", async ({
+      apiCallers,
+    }) => {
+      const bookmarksApi = apiCallers[0].bookmarks;
+      const bookmark = await bookmarksApi.createBookmark({
+        url: "https://example.com/batch-colours",
+        type: BookmarkTypes.LINK,
+      });
+
+      await bookmarksApi.updateTags({
+        bookmarkId: bookmark.id,
+        attach: [{ tagName: "ai" }, { tagName: "books" }],
+        detach: [],
+      });
+
+      const updated = await bookmarksApi.getBookmark({
+        bookmarkId: bookmark.id,
+        includeContent: false,
+      });
+      const ai = updated.tags.find((t) => t.name === "ai");
+      const books = updated.tags.find((t) => t.name === "books");
+      expect(ai?.color).toBe(TAG_PALETTE[211].bg);
+      expect(books?.color).toBe(TAG_PALETTE[212].bg);
+      expect(ai?.color).not.toBe(books?.color);
+    });
+
+    test<CustomTestContext>("explicit duplicate colours are still accepted on create and update", async ({
+      apiCallers,
+    }) => {
+      const api = apiCallers[0].tags;
+
+      await api.create({ name: "books", color: "#a6b86e" });
+      const explicit = await api.create({
+        name: "explicit-dup",
+        color: "#a6b86e",
+      });
+      expect(explicit.color).toBe("#a6b86e");
+
+      const other = await api.create({ name: "other", color: "#123456" });
+      const updated = await api.update({
+        tagId: other.id,
+        color: "#a6b86e",
+      });
+      expect(updated.color).toBe("#a6b86e");
+
+      const cleared = await api.update({ tagId: other.id, color: null });
+      expect(cleared.color).toBeNull();
+    });
+
     test<CustomTestContext>("create suggests a deterministic colour per name", async ({
       apiCallers,
     }) => {

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getVectorStoreClient } from "@karakeep/shared/vectorStore";
 
@@ -462,14 +462,33 @@ export async function connectTags(
       // Create tags that didn't exist previously
       let newTagIds: string[] = [];
       if (notFoundTagNames.length > 0) {
+        const takenColors = new Set(
+          tx
+            .selectDistinct({
+              color: sql<string>`lower(${bookmarkTags.color})`.as("color"),
+            })
+            .from(bookmarkTags)
+            .where(
+              and(
+                eq(bookmarkTags.userId, userId),
+                isNotNull(bookmarkTags.color),
+              ),
+            )
+            .all()
+            .map((row) => row.color),
+        );
         newTagIds = tx
           .insert(bookmarkTags)
           .values(
-            notFoundTagNames.map((t) => ({
-              name: t,
-              color: suggestTagColor(t),
-              userId,
-            })),
+            notFoundTagNames.map((t) => {
+              const color = suggestTagColor(t, takenColors);
+              takenColors.add(color);
+              return {
+                name: t,
+                color,
+                userId,
+              };
+            }),
           )
           .onConflictDoNothing()
           .returning()

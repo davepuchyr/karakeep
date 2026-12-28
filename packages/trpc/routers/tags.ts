@@ -123,4 +123,9 @@ export const tagsAppRouter = router({
           : undefined,
       });
     }),
+  usedColors: tagsProcedure
+    .output(z.array(z.string()))
+    .query(async ({ ctx }) => {
+      return await Tag.getUsedColors(ctx);
+    }),
 });
