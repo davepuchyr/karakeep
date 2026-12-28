@@ -54,6 +54,7 @@ import {
   SelectionCheckbox,
 } from "./icons";
 import { NotePreview } from "./NotePreview";
+import CompactTagRow from "./CompactTagRow";
 import TagList from "./TagList";
 import { useArchiveBookmarkWithUndo } from "./useArchiveBookmarkWithUndo";
 import { useBookmarkDragSource } from "./useBookmarkDragSource";
@@ -830,8 +831,8 @@ function CompactView({
       )}
       <CompactRowActions bookmark={bookmark} />
       {showTags && bookmark.tags.length > 0 && (
-        <div className="hidden min-w-0 shrink items-center gap-1 overflow-hidden whitespace-nowrap [mask-image:linear-gradient(to_left,transparent,black_1.5rem)] [@container_(min-width:52rem)]:flex">
-          <TagList bookmark={bookmark} />
+        <div className="hidden min-w-0 shrink items-center gap-1 whitespace-nowrap [@container_(min-width:52rem)]:flex">
+          <CompactTagRow bookmark={bookmark} />
         </div>
       )}
       <div
