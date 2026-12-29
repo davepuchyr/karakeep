@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   removeFromListMutateAsync: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
+  clipboardWriteText: vi.fn(),
 }));
 
 vi.mock("react-hotkeys-hook", () => ({
@@ -87,17 +88,26 @@ function bookmark(
     userId = "user-1",
     favourited = false,
     archived = false,
-  }: { userId?: string; favourited?: boolean; archived?: boolean } = {},
+    type = "link",
+  }: {
+    userId?: string;
+    favourited?: boolean;
+    archived?: boolean;
+    type?: "link" | "text" | "asset";
+  } = {},
 ) {
   return {
     id,
     userId,
     favourited,
     archived,
-    content: {
-      type: "link",
-      url: `https://example.com/${id}`,
-    },
+    content:
+      type === "link"
+        ? {
+            type: "link",
+            url: `https://example.com/${id}`,
+          }
+        : { type, text: "note" },
   } as ZBookmark;
 }
 
@@ -147,6 +157,11 @@ describe("useBookmarkKeyboardNavigation", () => {
       Promise.resolve({ id: input.bookmarkId, ...input }),
     );
     mocks.deleteMutateAsync.mockResolvedValue({});
+    mocks.clipboardWriteText.mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: mocks.clipboardWriteText },
+      configurable: true,
+    });
     useBulkActionsStore.setState({
       selectedBookmarkIds: [],
       visibleBookmarks: [],
@@ -305,6 +320,117 @@ describe("useBookmarkKeyboardNavigation", () => {
       bookmarkId: "owned",
       favourited: true,
     });
+  });
+
+  it("opens and clears the edit details and edit tags dialogs with d and t", () => {
+    const bookmarks = [bookmark("a"), bookmark("b")];
+    useKeyboardNavigationStore.setState({
+      focusedIndex: 1,
+      isNavigating: true,
+    });
+
+    const { result } = renderKeyboardHook(bookmarks);
+
+    act(() => {
+      hotkey("d").callback();
+    });
+    expect(result.current.editDetailsBookmark?.id).toBe("b");
+    expect(hotkey("d").options?.enabled).toBe(false);
+
+    act(() => {
+      result.current.setEditDetailsBookmark(null);
+    });
+    expect(result.current.editDetailsBookmark).toBeNull();
+
+    act(() => {
+      hotkey("t").callback();
+    });
+    expect(result.current.editTagsBookmark?.id).toBe("b");
+
+    act(() => {
+      result.current.setEditTagsBookmark(null);
+    });
+    expect(result.current.editTagsBookmark).toBeNull();
+  });
+
+  it("does not open edit dialogs for unowned focused bookmarks", () => {
+    useKeyboardNavigationStore.setState({
+      focusedIndex: 0,
+      isNavigating: true,
+    });
+
+    const { result } = renderKeyboardHook([
+      bookmark("a", { userId: "user-2" }),
+    ]);
+
+    act(() => {
+      hotkey("d").callback();
+      hotkey("t").callback();
+    });
+    expect(result.current.editDetailsBookmark).toBeNull();
+    expect(result.current.editTagsBookmark).toBeNull();
+  });
+
+  it("copies the focused link bookmark with mod+c", async () => {
+    useKeyboardNavigationStore.setState({
+      focusedIndex: 0,
+      isNavigating: true,
+    });
+
+    renderKeyboardHook([bookmark("a")]);
+
+    await act(async () => {
+      hotkey("mod+c").callback();
+      await Promise.resolve();
+    });
+
+    expect(mocks.clipboardWriteText).toHaveBeenCalledWith(
+      "https://example.com/a",
+    );
+    expect(mocks.toastSuccess).toHaveBeenCalledWith(
+      "toasts.bookmarks.clipboard_copied",
+    );
+  });
+
+  it("does not copy for non-link bookmarks, selections or no focus", () => {
+    useKeyboardNavigationStore.setState({
+      focusedIndex: 0,
+      isNavigating: true,
+    });
+
+    const { unmount } = renderKeyboardHook([bookmark("a", { type: "text" })]);
+    act(() => {
+      hotkey("mod+c").callback();
+    });
+    expect(mocks.clipboardWriteText).not.toHaveBeenCalled();
+    expect(mocks.toastSuccess).not.toHaveBeenCalled();
+    unmount();
+
+    mocks.hotkeys = [];
+    const selectionSpy = vi.spyOn(window, "getSelection").mockReturnValue({
+      isCollapsed: false,
+    } as Selection);
+    renderKeyboardHook([bookmark("a")]);
+    act(() => {
+      hotkey("mod+c").callback();
+    });
+    expect(mocks.clipboardWriteText).not.toHaveBeenCalled();
+    selectionSpy.mockRestore();
+  });
+
+  it("does not copy when no bookmark is focused", () => {
+    useKeyboardNavigationStore.setState({
+      focusedIndex: -1,
+      isNavigating: false,
+    });
+
+    renderKeyboardHook([bookmark("a")]);
+
+    expect(hotkey("mod+c").options?.enabled).toBe(false);
+    act(() => {
+      hotkey("mod+c").callback();
+    });
+    expect(mocks.clipboardWriteText).not.toHaveBeenCalled();
   });
 
   it("falls back to the focused bookmark when bulk selection is not actionable", () => {
