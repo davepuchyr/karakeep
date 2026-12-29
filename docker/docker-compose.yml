@@ -6,7 +6,7 @@ services:
       # By default, the data is stored in a docker volume called "data".
       # If you want to mount a custom directory, change the volume mapping to:
       # - /path/to/your/directory:/data
-      - data:/data
+      - ./data:/data:Z
     ports:
       - 3000:3000
     env_file:
@@ -30,7 +30,7 @@ services:
       - --disable-blink-features=AutomationControlled
       - --window-size=1440,900
   meilisearch:
-    image: getmeili/meilisearch:v1.55.0
+    image: docker.io/getmeili/meilisearch:v1.55.0
     restart: unless-stopped
     env_file:
       - .env
