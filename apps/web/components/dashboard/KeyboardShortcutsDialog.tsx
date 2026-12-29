@@ -121,6 +121,18 @@ export default function KeyboardShortcutsDialog({
           keys: ["#"],
           description: t("keyboard_shortcuts.delete_bookmark"),
         },
+        {
+          keys: ["d"],
+          description: t("keyboard_shortcuts.edit_details"),
+        },
+        {
+          keys: ["t"],
+          description: t("keyboard_shortcuts.edit_tags"),
+        },
+        {
+          keys: [`${searchModifier} C`],
+          description: t("keyboard_shortcuts.copy_link"),
+        },
       ],
     },
     {

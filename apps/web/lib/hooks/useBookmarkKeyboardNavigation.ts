@@ -10,7 +10,11 @@ import { useKeyboardNavigationStore } from "@/lib/store/useKeyboardNavigationSto
 import { useHotkeys } from "react-hotkeys-hook";
 import { toast } from "sonner";
 
-import type { ZBookmark } from "@karakeep/shared/types/bookmarks";
+import { BookmarkTypes } from "@karakeep/shared/types/bookmarks";
+import type {
+  ZBookmark,
+  ZBookmarkedLink,
+} from "@karakeep/shared/types/bookmarks";
 
 import { useTranslation } from "../i18n/client";
 
@@ -449,6 +453,75 @@ function useBookmarkUpdateHotkeys({
   );
 }
 
+// Registers edit-details, edit-tags and copy-link hotkeys for the focused bookmark.
+function useBookmarkEditHotkeys({
+  disabled,
+  isNavigating,
+  setEditDetailsBookmark,
+  setEditTagsBookmark,
+  withFocusedBookmark,
+  withOwnedFocusedBookmark,
+}: {
+  disabled: boolean;
+  isNavigating: boolean;
+  setEditDetailsBookmark: (bookmark: ZBookmark | null) => void;
+  setEditTagsBookmark: (bookmark: ZBookmark | null) => void;
+  withFocusedBookmark: (action: (bookmark: ZBookmark) => void) => void;
+  withOwnedFocusedBookmark: (action: (bookmark: ZBookmark) => void) => void;
+}) {
+  const { t } = useTranslation();
+
+  useHotkeys(
+    "d",
+    () =>
+      withOwnedFocusedBookmark((bookmark) => setEditDetailsBookmark(bookmark)),
+    { enabled: !disabled && isNavigating, preventDefault: true },
+    [disabled, isNavigating, setEditDetailsBookmark, withOwnedFocusedBookmark],
+  );
+
+  useHotkeys(
+    "t",
+    () => withOwnedFocusedBookmark((bookmark) => setEditTagsBookmark(bookmark)),
+    { enabled: !disabled && isNavigating, preventDefault: true },
+    [disabled, isNavigating, setEditTagsBookmark, withOwnedFocusedBookmark],
+  );
+
+  useHotkeys(
+    "mod+c",
+    () =>
+      withFocusedBookmark((bookmark) => {
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed) {
+          return;
+        }
+        if (bookmark.content.type !== BookmarkTypes.LINK) {
+          return;
+        }
+        if (typeof navigator === "undefined" || !navigator.clipboard) {
+          return;
+        }
+        void navigator.clipboard
+          .writeText((bookmark.content as ZBookmarkedLink).url)
+          .then(() => {
+            toast.success(t("toasts.bookmarks.clipboard_copied"));
+          })
+          .catch(() => {
+            toast.error(t("toasts.bookmarks.clipboard_failed"));
+          });
+      }),
+    {
+      enabled: !disabled && isNavigating,
+      preventDefault: true,
+      // Let the browser copy selected text when there is a selection.
+      ignoreEventWhen: () => {
+        const selection = window.getSelection();
+        return !!selection && !selection.isCollapsed;
+      },
+    },
+    [disabled, isNavigating, t, withFocusedBookmark],
+  );
+}
+
 // Owns delete hotkeys, delete dialog state, and delete confirmation behavior.
 function useBookmarkDeleteHotkeys({
   disabled,
@@ -621,8 +694,18 @@ export function useBookmarkKeyboardNavigation({
     (state) => state.newItemDialogOpen,
   );
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [editDetailsBookmark, setEditDetailsBookmark] =
+    useState<ZBookmark | null>(null);
+  const [editTagsBookmark, setEditTagsBookmark] = useState<ZBookmark | null>(
+    null,
+  );
   const disabled =
-    !enabled || shortcutsDialogOpen || newItemDialogOpen || deleteDialogOpen;
+    !enabled ||
+    shortcutsDialogOpen ||
+    newItemDialogOpen ||
+    deleteDialogOpen ||
+    !!editDetailsBookmark ||
+    !!editTagsBookmark;
   const hasBookmarks = bookmarks.length > 0;
   const canMutateBookmark = useBookmarkOwnership();
   const bulkActionsStore = useBulkActionsStore();
@@ -707,6 +790,15 @@ export function useBookmarkKeyboardNavigation({
     withOwnedFocusedBookmark,
   });
 
+  useBookmarkEditHotkeys({
+    disabled,
+    isNavigating: focusNavigation.isNavigating,
+    setEditDetailsBookmark,
+    setEditTagsBookmark,
+    withFocusedBookmark,
+    withOwnedFocusedBookmark,
+  });
+
   const deletion = useBookmarkDeleteHotkeys({
     disabled,
     deleteDialogOpen,
@@ -731,6 +823,10 @@ export function useBookmarkKeyboardNavigation({
     setHelpDialogOpen: globalHotkeys.setHelpDialogOpen,
     deleteDialogOpen: deletion.deleteDialogOpen,
     setDeleteDialogOpen: deletion.setDeleteDialogOpen,
+    editDetailsBookmark,
+    setEditDetailsBookmark,
+    editTagsBookmark,
+    setEditTagsBookmark,
     focusedBookmark: focusNavigation.focusedBookmark,
     isBulkDelete: deletion.isBulkDelete,
     deleteCount: deletion.deleteCount,

@@ -2,6 +2,8 @@ import { memo, useEffect, useMemo, useState } from "react";
 import { BREAKPOINTS } from "@/lib/breakpoints";
 import KeyboardShortcutsDialog from "@/components/dashboard/KeyboardShortcutsDialog";
 import NoBookmarksBanner from "@/components/dashboard/bookmarks/NoBookmarksBanner";
+import { EditBookmarkDialog } from "@/components/dashboard/bookmarks/EditBookmarkDialog";
+import TagModal from "@/components/dashboard/bookmarks/TagModal";
 import { ActionButton } from "@/components/ui/action-button";
 import ActionConfirmingDialog from "@/components/ui/action-confirming-dialog";
 import useBulkActionsStore from "@/lib/bulkActions";
@@ -216,6 +218,10 @@ export default function BookmarksGrid({
     deleteCount,
     confirmDelete,
     isDeletePending,
+    editDetailsBookmark,
+    setEditDetailsBookmark,
+    editTagsBookmark,
+    setEditTagsBookmark,
   } = useBookmarkKeyboardNavigation({
     bookmarks,
     columns: navColumns,
@@ -269,6 +275,28 @@ export default function BookmarksGrid({
           open={helpDialogOpen}
           setOpen={setHelpDialogOpen}
         />
+        {editDetailsBookmark && (
+          <EditBookmarkDialog
+            bookmark={editDetailsBookmark}
+            open={!!editDetailsBookmark}
+            setOpen={(open) => {
+              if (!open) {
+                setEditDetailsBookmark(null);
+              }
+            }}
+          />
+        )}
+        {editTagsBookmark && (
+          <TagModal
+            bookmark={editTagsBookmark}
+            open={!!editTagsBookmark}
+            setOpen={(open) => {
+              if (!open) {
+                setEditTagsBookmark(null);
+              }
+            }}
+          />
+        )}
       </>
     );
   }
@@ -330,6 +358,29 @@ export default function BookmarksGrid({
         open={helpDialogOpen}
         setOpen={setHelpDialogOpen}
       />
+
+      {editDetailsBookmark && (
+        <EditBookmarkDialog
+          bookmark={editDetailsBookmark}
+          open={!!editDetailsBookmark}
+          setOpen={(open) => {
+            if (!open) {
+              setEditDetailsBookmark(null);
+            }
+          }}
+        />
+      )}
+      {editTagsBookmark && (
+        <TagModal
+          bookmark={editTagsBookmark}
+          open={!!editTagsBookmark}
+          setOpen={(open) => {
+            if (!open) {
+              setEditTagsBookmark(null);
+            }
+          }}
+        />
+      )}
 
       <ActionConfirmingDialog
         open={deleteDialogOpen}
