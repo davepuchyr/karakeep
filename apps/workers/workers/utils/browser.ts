@@ -11,12 +11,7 @@ import { PlaywrightBlocker } from "@ghostery/adblocker-playwright";
 import { Mutex } from "async-mutex";
 // patchright is a drop-in Playwright fork that drives Chrome without enabling
 // the CDP Runtime domain, the most widely checked automation signal.
-import {
-  Browser,
-  BrowserContext,
-  BrowserContextOptions,
-  chromium,
-} from "patchright";
+import { Browser, BrowserContext, chromium } from "patchright";
 import { z } from "zod";
 
 import serverConfig from "@karakeep/shared/config";
@@ -24,15 +19,11 @@ import logger from "@karakeep/shared/logger";
 import { setUrlHostnameFromResolvedAddress } from "@karakeep/shared/utils/url";
 import { tryCatch } from "@karakeep/shared/tryCatch";
 
-import type { RunProxyConfig } from "../../network";
 import { exitAbortController } from "../../exit";
 import { fetchWithProxy } from "../../network";
 import { raceWith, timeoutRace } from "../../utils";
 import { loadAutoconsent } from "./autoconsent";
-import {
-  normalizeBrowserUserAgent,
-  redactUrlCredentials,
-} from "./crawlerUtils";
+import { redactUrlCredentials } from "./crawlerUtils";
 
 interface Cookie {
   name: string;
@@ -72,6 +63,11 @@ const activeContexts = new Map<
   { context: BrowserContext; createdAt: number }
 >();
 
+// Contexts the crawler attached to instead of creating (the human browser's
+// default context). They must never be tracked or reaped, because closing one
+// closes the human's window set.
+const attachedDefaultContexts = new WeakSet<BrowserContext>();
+
 export const CONTEXT_CLOSE_TIMEOUT_MS = 10_000;
 export const PAGE_CLOSE_TIMEOUT_MS = 5_000;
 
@@ -87,7 +83,29 @@ export function getGlobalCookies(): Cookie[] {
   return globalCookies;
 }
 
+/**
+ * Returns the connected browser's default profile context. Crawls attach to
+ * it so their pages open as tabs in the browser's existing window and run with
+ * the profile's cookies, localStorage and network.
+ */
+export function getDefaultBrowserContext(browser: Browser): BrowserContext {
+  const context = browser.contexts()[0];
+  if (!context) {
+    throw new Error("[Crawler] Browser has no default context");
+  }
+  return context;
+}
+
+export function markAttachedDefaultContext(context: BrowserContext): void {
+  attachedDefaultContexts.add(context);
+}
+
 export function trackContext(jobId: string, context: BrowserContext): void {
+  // Never track an attached default context: the reaper would close the
+  // human's browser windows.
+  if (attachedDefaultContexts.has(context)) {
+    return;
+  }
   activeContexts.set(jobId, { context, createdAt: Date.now() });
 }
 
@@ -95,100 +113,60 @@ export function untrackContext(jobId: string): void {
   activeContexts.delete(jobId);
 }
 
-export function getPlaywrightProxyConfig(
-  runProxy: RunProxyConfig,
-): BrowserContextOptions["proxy"] {
-  const proxyUrl = runProxy.httpsProxy || runProxy.httpProxy;
-  if (!proxyUrl) {
-    return undefined;
-  }
-
-  const parsed = new URL(proxyUrl);
-
-  return {
-    server: proxyUrl,
-    username: parsed.username,
-    password: parsed.password,
-    bypass: runProxy.noProxy?.join(","),
-  };
-}
-
-const browserUserAgents = new WeakMap<Browser, Promise<string | undefined>>();
-
-/**
- * Returns the user agent to use for crawl contexts, derived from the connected
- * browser so it always matches the browser's real version, platform, and
- * client hints. Resolves to undefined (keep the browser's default) if the
- * browser can't be queried.
- */
-export function getBrowserUserAgent(
-  browser: Browser,
-): Promise<string | undefined> {
-  let userAgent = browserUserAgents.get(browser);
-  if (!userAgent) {
-    userAgent = (async () => {
-      const session = await browser.newBrowserCDPSession();
-      try {
-        const version = await session.send("Browser.getVersion");
-        return normalizeBrowserUserAgent(version.userAgent);
-      } finally {
-        await session.detach().catch(() => undefined);
-      }
-    })().catch((e: unknown) => {
-      logger.warn(`[Crawler] Failed to read the browser's user agent: ${e}`);
-      return undefined;
-    });
-    browserUserAgents.set(browser, userAgent);
-  }
-  return userAgent;
-}
-
 /**
  * Reaps browser contexts that have been open longer than the max job timeout.
  * This is a safety net for cases where context.close() hangs or is never called.
+ * Returns after processing the current tracked contexts so tests can run one
+ * pass deterministically.
  */
-function startContextReaper() {
+export async function reapStaleContexts(now = Date.now()): Promise<void> {
   const maxContextAgeMs =
     (serverConfig.crawler.jobTimeoutSec + 30) * 1000 +
     60_000 * 5; /* 5 minutes buffer */
-  const intervalId = setInterval(() => {
-    try {
-      const now = Date.now();
-      for (const [id, entry] of activeContexts) {
-        if (now - entry.createdAt > maxContextAgeMs) {
+  for (const [id, entry] of activeContexts) {
+    // The human browser's attached default context is owned by the human.
+    if (attachedDefaultContexts.has(entry.context)) {
+      activeContexts.delete(id);
+      continue;
+    }
+    if (now - entry.createdAt <= maxContextAgeMs) {
+      continue;
+    }
+    logger.warn(
+      `[Crawler] Reaping stale browser context for job ${id} (age: ${Math.round((now - entry.createdAt) / 1000)}s)`,
+    );
+    const contextClosed = await raceWith<boolean>(
+      entry.context
+        .close()
+        .then(() => true)
+        .catch((e: unknown) => {
           logger.warn(
-            `[Crawler] Reaping stale browser context for job ${id} (age: ${Math.round((now - entry.createdAt) / 1000)}s)`,
+            `[Crawler] Failed to close stale context for job ${id}: ${e}`,
           );
-          void raceWith<boolean>(
-            entry.context
-              .close()
-              .then(() => true)
-              .catch((e: unknown) => {
-                logger.warn(
-                  `[Crawler] Failed to close stale context for job ${id}: ${e}`,
-                );
-                return true;
-              }),
-            timeoutRace<boolean>(CONTEXT_CLOSE_TIMEOUT_MS, () => false),
-          ).then((contextClosed) => {
-            // Protect against deleting a newer context if the job id gets reused.
-            if (!contextClosed) {
-              logger.warn(
-                `[Crawler] Timed out closing stale context for job ${id} — keeping in active set for retry`,
-              );
-              return;
-            }
-            if (activeContexts.get(id) === entry) {
-              activeContexts.delete(id);
-            }
-          });
-        }
-      }
-    } catch (e) {
+          return true;
+        }),
+      timeoutRace<boolean>(CONTEXT_CLOSE_TIMEOUT_MS, () => false),
+    );
+    // Protect against deleting a newer context if the job id gets reused.
+    if (!contextClosed) {
+      logger.warn(
+        `[Crawler] Timed out closing stale context for job ${id} — keeping in active set for retry`,
+      );
+      continue;
+    }
+    if (activeContexts.get(id) === entry) {
+      activeContexts.delete(id);
+    }
+  }
+}
+
+function startContextReaper() {
+  const intervalId = setInterval(() => {
+    void reapStaleContexts().catch((e: unknown) => {
       logger.error(
         `[Crawler] caught an unexpected error while reaping stale browser contexts: ${e}`,
       );
-    }
+    });
   }, 60_000 * 5);
   exitAbortController.signal.addEventListener(
     "abort",

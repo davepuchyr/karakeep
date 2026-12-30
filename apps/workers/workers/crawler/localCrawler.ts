@@ -45,12 +45,11 @@ import {
 import { waitForChallengeToClear } from "../utils/botChallenge";
 import {
   CONTEXT_CLOSE_TIMEOUT_MS,
-  getBrowserUserAgent,
+  getDefaultBrowserContext,
   getGlobalBlocker,
   getGlobalBrowser,
-  getGlobalCookies,
-  getPlaywrightProxyConfig,
   initializeBrowserEnvironment,
+  markAttachedDefaultContext,
   PAGE_CLOSE_TIMEOUT_MS,
   startBrowserInstance,
   trackContext,
@@ -354,7 +353,7 @@ export const crawlPage = traced(
     ctx: CrawlContext,
     captureOpts: PageCaptureOptions,
   ): Promise<CrawlPageResult> => {
-    const { url, jobId, abortSignal, runProxy, log } = ctx;
+    const { url, jobId, abortSignal, log } = ctx;
     setSpanAttributes({
       "crawler.forceStorePdf": captureOpts.forceStorePdf,
       "crawler.skipScreenshot": captureOpts.skipScreenshot ?? false,
@@ -370,42 +369,35 @@ export const crawlPage = traced(
       return browserlessCrawlPage(ctx);
     }
 
-    const proxyConfig = getPlaywrightProxyConfig(runProxy);
-    const userAgent = await getBrowserUserAgent(browser);
-    const isRunningInProxyContext =
-      proxyConfig !== undefined &&
-      !matchesNoProxy(url, proxyConfig.bypass?.split(",") ?? []);
-    const context = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
-      userAgent,
-      // A UTC browser behind a proxy that geolocates elsewhere is a
-      // strong bot signal; this should match the proxy's location.
-      timezoneId: serverConfig.crawler.browserTimezone,
-      proxy: proxyConfig,
-      serviceWorkers: "block",
-    });
+    // Attach the crawl page to the browser's default profile context so it
+    // opens as a tab in the existing window and uses the profile's cookies,
+    // localStorage, UA, timezone, network and service workers.
+    let context: BrowserContext;
+    try {
+      context = getDefaultBrowserContext(browser);
+    } catch (e) {
+      // An on-demand connection has no context to close; disconnect it.
+      if (serverConfig.crawler.browserConnectOnDemand) {
+        await browser.close().catch((closeError: unknown) => {
+          log.warn(`browser.close() failed: ${closeError}`);
+        });
+      }
+      throw e;
+    }
+    markAttachedDefaultContext(context);
 
-    trackContext(jobId, context);
     let page: Page | undefined;
     try {
-      const globalCookies = getGlobalCookies();
-      if (globalCookies.length > 0) {
-        await context.addCookies(globalCookies);
-        log.info(`Cookies successfully loaded into browser context`);
-      }
-
-      const setup = await setupPage(ctx, context, proxyConfig);
+      const setup = await setupPage(ctx, context, undefined);
       page = setup.page;
 
       // page is guaranteed to be assigned here; alias to a const for
       // TypeScript narrowing so the rest of the try block sees `Page`.
       const activePage = page;
 
-      // Navigate to the target URL
-      const navigationValidation = await validateUrl(
-        url,
-        isRunningInProxyContext,
-      );
+      // Navigate to the target URL. The profile context doesn't apply the
+      // karakeep proxy, so validation treats navigation as direct.
+      const navigationValidation = await validateUrl(url, false);
       if (!navigationValidation.ok) {
         throw new Error(
           `Disallowed navigation target "${truncateUrl(url)}": ${navigationValidation.reason}`,
@@ -484,7 +476,9 @@ export const crawlPage = traced(
         url: activePage.url(),
       };
     } finally {
-      await closePageAndContext(ctx, page, context, browser);
+      await closePageAndContext(ctx, page, context, browser, {
+        closeContext: false,
+      });
     }
   },
 );
@@ -594,7 +588,9 @@ async function renderPrecrawledArchiveScreenshot(
 
     return await captureScreenshot(ctx, page);
   } finally {
-    await closePageAndContext(ctx, page, context, browser);
+    await closePageAndContext(ctx, page, context, browser, {
+      closeContext: true,
+    });
   }
 }
 
@@ -608,8 +604,10 @@ async function setupPage(
   proxyConfig: BrowserContextOptions["proxy"],
 ): Promise<{ page: Page; autoconsentEnabled: boolean }> {
   const { jobId, abortSignal, log } = ctx;
-  // Create a new page in the context
+  // Create a new page in the context. The context-level viewport isn't
+  // settable on an attached existing context, so size the page directly.
   const nextPage = await context.newPage();
+  await nextPage.setViewportSize({ width: 1440, height: 900 });
   const cdpSession = await installRedirectGuard(
     context,
     nextPage,
@@ -784,9 +782,11 @@ const capturePageAssets = traced(
 );
 
 /**
- * Closes the page and its context with timeouts so a hung close can't wedge
- * the job; contexts that fail to close stay tracked for the reaper. Also
- * closes the browser itself when it was connected on demand.
+ * Closes the page and, for contexts the crawler created, the context with
+ * timeouts so a hung close can't wedge the job; contexts that fail to close
+ * stay tracked for the reaper. Attached default contexts (`closeContext:
+ * false`) belong to the human browser and are never closed. Also disconnects
+ * the browser itself when it was connected on demand.
  */
 const closePageAndContext = traced(
   "crawlPage.cleanup",
@@ -795,6 +795,7 @@ const closePageAndContext = traced(
     page: Page | undefined,
     context: BrowserContext,
     browser: Browser,
+    { closeContext }: { closeContext: boolean },
   ): Promise<void> => {
     const { jobId, log } = ctx;
     setSpanAttributes({ "crawler.cleanup.hasPage": !!page });
@@ -819,25 +820,33 @@ const closePageAndContext = traced(
       }
     }
 
-    // Close the context (with timeout) to avoid hanging on in-flight ops.
-    // Only remove from tracking if close actually succeeded; otherwise
-    // the reaper will retry the close later.
-    const contextClosed = await raceWith<boolean>(
-      context
-        .close()
-        .then(() => true)
-        .catch((e: unknown) => {
-          log.warn(`context.close() failed: ${e}`);
-          return true; // Error means it's likely already closed
-        }),
-      timeoutRace<boolean>(CONTEXT_CLOSE_TIMEOUT_MS, () => false),
-    );
-    setSpanAttributes({ "crawler.cleanup.contextClosed": contextClosed });
+    if (closeContext) {
+      // Close the context (with timeout) to avoid hanging on in-flight ops.
+      // Only remove from tracking if close actually succeeded; otherwise
+      // the reaper will retry the close later.
+      const contextClosed = await raceWith<boolean>(
+        context
+          .close()
+          .then(() => true)
+          .catch((e: unknown) => {
+            log.warn(`context.close() failed: ${e}`);
+            return true; // Error means it's likely already closed
+          }),
+        timeoutRace<boolean>(CONTEXT_CLOSE_TIMEOUT_MS, () => false),
+      );
+      setSpanAttributes({ "crawler.cleanup.contextClosed": contextClosed });
 
-    if (contextClosed) {
-      untrackContext(jobId);
+      if (contextClosed) {
+        untrackContext(jobId);
+      } else {
+        log.warn(
+          `context.close() timed out — leaving in active set for reaper`,
+        );
+      }
     } else {
-      log.warn(`context.close() timed out — leaving in active set for reaper`);
+      // The context is the human browser's default context: closing it would
+      // close their browser windows. Only the crawl page is closed.
+      setSpanAttributes({ "crawler.cleanup.contextClosed": false });
     }
 
     // Only close the browser if it was created on demand
@@ -845,7 +854,9 @@ const closePageAndContext = traced(
       await browser
         .close()
         .then(() => {
-          untrackContext(jobId);
+          if (closeContext) {
+            untrackContext(jobId);
+          }
         })
         .catch((e: unknown) => {
           log.warn(`browser.close() failed: ${e}`);
