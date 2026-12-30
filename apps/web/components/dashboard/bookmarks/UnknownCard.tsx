@@ -7,6 +7,7 @@ import { AlertCircle } from "lucide-react";
 import type { ZBookmark } from "@karakeep/shared/types/bookmarks";
 
 import { BookmarkLayoutAdaptingCard } from "./BookmarkLayoutAdaptingCard";
+import { useOnClickUrl } from "./useOnClickUrl";
 
 export default function UnknownCard({
   bookmark,
@@ -18,12 +19,13 @@ export default function UnknownCard({
   bookmarkIndex?: number;
 }) {
   const { t } = useTranslation();
+  const { href, target, onClick } = useOnClickUrl(bookmark);
   return (
     <BookmarkLayoutAdaptingCard
       title={
         // A linked title, as the card relies on it to open the preview
         bookmark.title ? (
-          <Link href={`/dashboard/preview/${bookmark.id}`} draggable={false}>
+          <Link href={href} target={target} onClick={onClick} draggable={false}>
             {bookmark.title}
           </Link>
         ) : undefined
@@ -35,7 +37,9 @@ export default function UnknownCard({
       image={(_layout) => (
         // Opens the preview, like the title, for cards whose title is hidden
         <Link
-          href={`/dashboard/preview/${bookmark.id}`}
+          href={href}
+          target={target}
+          onClick={onClick}
           // The card's own preview link is the tab stop
           tabIndex={-1}
           draggable={false}

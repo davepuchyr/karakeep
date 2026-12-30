@@ -59,6 +59,42 @@ import CompactTagRow from "./CompactTagRow";
 import TagList from "./TagList";
 import { useArchiveBookmarkWithUndo } from "./useArchiveBookmarkWithUndo";
 import { useBookmarkDragSource } from "./useBookmarkDragSource";
+import { middleClickUrl, useOnClickUrl } from "./useOnClickUrl";
+
+// Elements that keep their own click and middle-click behavior, so the card
+// surface's handler leaves them alone.
+const CARD_OWN_CLICK_TARGET_SELECTOR =
+  'a, button, input, select, textarea, label, [role="button"], [role="menuitem"]';
+
+/**
+ * A middle click on the card surface opens the bookmark's new-tab destination:
+ * the original link, an asset bookmark's file, or the preview.
+ */
+function handleCardAuxClick(e: React.MouseEvent, bookmark: ZBookmark) {
+  if (e.button !== 1) {
+    return;
+  }
+  if ((e.target as Element).closest(CARD_OWN_CLICK_TARGET_SELECTOR)) {
+    return;
+  }
+  e.preventDefault();
+  window.open(middleClickUrl(bookmark), "_blank", "noopener,noreferrer");
+}
+
+/**
+ * Chromium's middle-click autoscroll would otherwise start on mousedown and
+ * swallow the auxclick, so cancel it on the card surface; the auxclick handler
+ * above still opens the destination.
+ */
+function handleCardMouseDown(e: React.MouseEvent) {
+  if (e.button !== 1) {
+    return;
+  }
+  if ((e.target as Element).closest(CARD_OWN_CLICK_TARGET_SELECTOR)) {
+    return;
+  }
+  e.preventDefault();
+}
 
 interface Props {
   bookmark: ZBookmark;
@@ -568,6 +604,8 @@ function ListView({
       data-bookmark-index={bookmarkIndex}
       draggable={!isBulkEditEnabled}
       onDragStart={onDragStart}
+      onMouseDown={handleCardMouseDown}
+      onAuxClick={(e) => handleCardAuxClick(e, bookmark)}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
       <OwnerIndicator bookmark={bookmark} className="left-3 top-3" />
@@ -688,6 +726,8 @@ function GridView({
       data-bookmark-index={bookmarkIndex}
       draggable={!isBulkEditEnabled}
       onDragStart={onDragStart}
+      onMouseDown={handleCardMouseDown}
+      onAuxClick={(e) => handleCardAuxClick(e, bookmark)}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
       <OwnerIndicator
@@ -773,6 +813,40 @@ function GridView({
   );
 }
 
+// The compact row's own links call useOnClickUrl only when they render, so a
+// row with a title passed in (every card except unknown/fallback) doesn't need it.
+function CompactTitleLink({
+  bookmark,
+  children,
+}: {
+  bookmark: ZBookmark;
+  children: ReactNode;
+}) {
+  const { href, target, onClick } = useOnClickUrl(bookmark);
+  return (
+    <Link href={href} target={target} onClick={onClick} draggable={false}>
+      {children}
+    </Link>
+  );
+}
+
+function CompactEmptySpaceLink({ bookmark }: { bookmark: ZBookmark }) {
+  const { href, target, onClick } = useOnClickUrl(bookmark);
+  // The title's empty space opens the bookmark's destination, as there's no
+  // title to click. The keyboard has KeyboardPreviewLink.
+  return (
+    <Link
+      href={href}
+      target={target}
+      onClick={onClick}
+      draggable={false}
+      tabIndex={-1}
+      aria-hidden
+      className="min-w-0 flex-1 self-stretch"
+    />
+  );
+}
+
 function CompactView({
   bookmark,
   title,
@@ -798,6 +872,8 @@ function CompactView({
       data-dual-compact={isDualCompact ? "true" : undefined}
       draggable={!isBulkEditEnabled}
       onDragStart={onDragStart}
+      onMouseDown={handleCardMouseDown}
+      onAuxClick={(e) => handleCardAuxClick(e, bookmark)}
     >
       <BulkEditSelectionOverlay bookmark={bookmark} />
       <OwnerIndicator bookmark={bookmark} />
@@ -818,21 +894,13 @@ function CompactView({
       {showTitle ? (
         <div className="line-clamp-2 min-w-0 flex-1 break-words font-medium sm:line-clamp-none sm:truncate">
           {title ?? (
-            <Link href={`/dashboard/preview/${bookmark.id}`} draggable={false}>
+            <CompactTitleLink bookmark={bookmark}>
               {getBookmarkDisplayTitle(bookmark) ?? t("common.untitled")}
-            </Link>
+            </CompactTitleLink>
           )}
         </div>
       ) : (
-        // The title's empty space opens the preview, as there's no title to click.
-        // The keyboard has KeyboardPreviewLink.
-        <Link
-          href={`/dashboard/preview/${bookmark.id}`}
-          draggable={false}
-          tabIndex={-1}
-          aria-hidden
-          className="min-w-0 flex-1 self-stretch"
-        />
+        <CompactEmptySpaceLink bookmark={bookmark} />
       )}
       <CompactRowActions bookmark={bookmark} />
       {showTags && bookmark.tags.length > 0 && (
