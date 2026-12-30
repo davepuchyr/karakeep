@@ -7,31 +7,23 @@ services:
       # If you want to mount a custom directory, change the volume mapping to:
       # - /path/to/your/directory:/data
       - ./data:/data:Z
-    ports:
-      - 3000:3000
     env_file:
       - .env
+    # Pasta with selective loopback forward for CDP only; see https://grok.com/project/2fa1bf82-cc6c-4cf5-96ba-4e21a8a5331c?chat=f8c9487e-24d2-4884-aea9-e23212dc5bbe
+    network_mode: "pasta:-T,9222,-T,7700,-t,3000" # CDP and meilisearch
     environment:
-      MEILI_ADDR: http://meilisearch:7700
-      BROWSER_WEB_URL: http://chrome:9222
+      MEILI_ADDR: http://127.0.0.1:7700 # pasta requirement
+      BROWSER_WEB_URL: http://127.0.0.1:9222 # CDP on thin thanks to pasta
       # OPENAI_API_KEY: ...
 
       # You almost never want to change the value of the DATA_DIR variable.
       # If you want to mount a custom directory, change the volume mapping above instead.
       DATA_DIR: /data # DON'T CHANGE THIS
-  chrome:
-    image: ghcr.io/karakeep-app/karakeep-chrome:release
-    restart: unless-stopped
-    init: true
-    command:
-      - --disable-gpu
-      - --disable-dev-shm-usage
-      - --hide-scrollbars
-      - --disable-blink-features=AutomationControlled
-      - --window-size=1440,900
   meilisearch:
     image: docker.io/getmeili/meilisearch:v1.55.0
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:7700:7700" # pasta requirement
     env_file:
       - .env
     environment:
