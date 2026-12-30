@@ -18,6 +18,7 @@ import {
 import { BookmarkLayoutAdaptingCard } from "./BookmarkLayoutAdaptingCard";
 import CardImage from "./CardImage";
 import FooterLinkURL from "./FooterLinkURL";
+import { useOnClickUrl } from "./useOnClickUrl";
 
 function AssetImage({
   bookmark,
@@ -28,6 +29,7 @@ function AssetImage({
 }) {
   const bookmarkedAsset = bookmark.content;
   const { imageFit } = useBookmarkDisplaySettings();
+  const { href, target, onClick } = useOnClickUrl(bookmark);
   // The screenshot that failed to load, so a newer one still gets a chance
   const [failedScreenshotId, setFailedScreenshotId] = useState<string | null>(
     null,
@@ -37,7 +39,9 @@ function AssetImage({
       return (
         // The title goes to the same place
         <Link
-          href={`/dashboard/preview/${bookmark.id}`}
+          href={href}
+          target={target}
+          onClick={onClick}
           tabIndex={-1}
           aria-hidden
           draggable={false}
@@ -59,7 +63,9 @@ function AssetImage({
       if (!screenshotAssetId || screenshotAssetId === failedScreenshotId) {
         return (
           <Link
-            href={`/dashboard/preview/${bookmark.id}`}
+            href={href}
+            target={target}
+            onClick={onClick}
             tabIndex={-1}
             aria-hidden
             draggable={false}
@@ -75,7 +81,9 @@ function AssetImage({
       }
       return (
         <Link
-          href={`/dashboard/preview/${bookmark.id}`}
+          href={href}
+          target={target}
+          onClick={onClick}
           tabIndex={-1}
           aria-hidden
           draggable={false}
@@ -111,13 +119,11 @@ export default function AssetCard({
   bookmarkIndex?: number;
 }) {
   const { t } = useTranslation();
+  const { href, target, onClick } = useOnClickUrl(bookmarkedAsset);
   return (
     <BookmarkLayoutAdaptingCard
       title={
-        <Link
-          href={`/dashboard/preview/${bookmarkedAsset.id}`}
-          draggable={false}
-        >
+        <Link href={href} target={target} onClick={onClick} draggable={false}>
           {getBookmarkDisplayTitle(bookmarkedAsset) ?? t("common.untitled")}
         </Link>
       }

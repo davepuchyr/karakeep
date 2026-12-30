@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/tooltip";
 import { useTranslation } from "@/lib/i18n/client";
 import { useBookmarkDisplaySettings } from "@/lib/userLocalSettings/bookmarksLayout";
-import { useUserSettings } from "@/lib/userSettings";
 import { cn } from "@/lib/utils";
 import { TriangleAlert } from "lucide-react";
 
@@ -26,20 +25,7 @@ import { BookmarkLayoutAdaptingCard } from "./BookmarkLayoutAdaptingCard";
 import BookmarkFavicon from "./BookmarkFavicon";
 import CardImage from "./CardImage";
 import FooterLinkURL, { getDisplayDomain } from "./FooterLinkURL";
-
-const useOnClickUrl = (bookmark: ZBookmarkTypeLink) => {
-  const userSettings = useUserSettings();
-  return {
-    urlTarget:
-      userSettings.bookmarkClickAction === "open_original_link"
-        ? ("_blank" as const)
-        : ("_self" as const),
-    onClickUrl:
-      userSettings.bookmarkClickAction === "expand_bookmark_preview"
-        ? `/dashboard/preview/${bookmark.id}`
-        : bookmark.content.url,
-  };
-};
+import { useOnClickUrl } from "./useOnClickUrl";
 
 function hasNoImage(bookmark: ZBookmarkTypeLink) {
   return (
@@ -49,12 +35,13 @@ function hasNoImage(bookmark: ZBookmarkTypeLink) {
 }
 
 function LinkTitle({ bookmark }: { bookmark: ZBookmarkTypeLink }) {
-  const { onClickUrl, urlTarget } = useOnClickUrl(bookmark);
+  const { href, target, onClick } = useOnClickUrl(bookmark);
   const parsedUrl = new URL(bookmark.content.url);
   return (
     <Link
-      href={onClickUrl}
-      target={urlTarget}
+      href={href}
+      target={target}
+      onClick={onClick}
       rel="noreferrer"
       draggable={false}
     >
@@ -70,15 +57,16 @@ function LinkImage({
   bookmark: ZBookmarkTypeLink;
   className?: string;
 }) {
-  const { onClickUrl, urlTarget } = useOnClickUrl(bookmark);
+  const { href, target, onClick } = useOnClickUrl(bookmark);
   const { imageFit } = useBookmarkDisplaySettings();
   const link = bookmark.content;
 
   if (hasNoImage(bookmark)) {
     return (
       <Link
-        href={onClickUrl}
-        target={urlTarget}
+        href={href}
+        target={target}
+        onClick={onClick}
         rel="noreferrer"
         draggable={false}
         // The title right below goes to the same place
@@ -124,8 +112,9 @@ function LinkImage({
 
   return (
     <Link
-      href={onClickUrl}
-      target={urlTarget}
+      href={href}
+      target={target}
+      onClick={onClick}
       rel="noreferrer"
       draggable={false}
       // The title right below goes to the same place

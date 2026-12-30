@@ -14,12 +14,16 @@ import { useTranslation } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { NotebookPen } from "lucide-react";
 
-import type { ZBookmarkTypeText } from "@karakeep/shared/types/bookmarks";
+import type {
+  ZBookmark,
+  ZBookmarkTypeText,
+} from "@karakeep/shared/types/bookmarks";
 import { getAssetUrl } from "@karakeep/shared/utils/assetUtils";
 import { getSourceUrl } from "@karakeep/shared/utils/bookmarkUtils";
 
 import { BookmarkLayoutAdaptingCard } from "./BookmarkLayoutAdaptingCard";
 import FooterLinkURL from "./FooterLinkURL";
+import { useOnClickUrl } from "./useOnClickUrl";
 
 // Without a title of its own a note's first line takes that place: the same size and
 // weight as a link's title, and the rest is body text. Going by the rendered line
@@ -33,11 +37,11 @@ const FIRST_LINE_AS_TITLE_CLASS =
  * with a click of its own, and selecting text doesn't count as clicking.
  */
 function ClampedNote({
-  bookmarkId,
+  bookmark,
   rowMaxHeightClass,
   children,
 }: {
-  bookmarkId: string;
+  bookmark: ZBookmark;
   // For a list's rows, which have the height of a link's title and excerpt to work
   // with: too little for a fade and a link, and the text is clickable anyway
   rowMaxHeightClass?: string;
@@ -47,7 +51,8 @@ function ClampedNote({
   const router = useRouter();
   const bodyRef = useRef<HTMLDivElement>(null);
   const [isClamped, setIsClamped] = useState(false);
-  const previewUrl = `/dashboard/preview/${bookmarkId}`;
+  const previewUrl = `/dashboard/preview/${bookmark.id}`;
+  const { href, target, onClick } = useOnClickUrl(bookmark);
 
   useEffect(() => {
     const body = bodyRef.current;
@@ -91,7 +96,9 @@ function ClampedNote({
       {isClamped && !rowMaxHeightClass && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 flex h-16 items-end bg-gradient-to-t from-card from-40% to-transparent">
           <Link
-            href={previewUrl}
+            href={href}
+            target={target}
+            onClick={onClick}
             // The title link, or o/Enter, are the keyboard's way to the preview
             tabIndex={-1}
             draggable={false}
@@ -118,13 +125,16 @@ export default function TextCard({
   const { showTitle } = useBookmarkDisplaySettings();
   const isListRow = useBookmarkLayout() === "list";
   const hasVisibleTitle = !!bookmark.title && showTitle;
+  const { href, target, onClick } = useOnClickUrl(bookmark);
   // Notes have no image to stand in for, so without a banner there's none at all.
   // Apart from in a list, where a tile keeps the titles and the rows lined up.
   const thumbnail = (className: string) =>
     banner ? (
       <div className="relative size-full flex-1">
         <Link
-          href={`/dashboard/preview/${bookmark.id}`}
+          href={href}
+          target={target}
+          onClick={onClick}
           tabIndex={-1}
           aria-hidden
           draggable={false}
@@ -145,14 +155,19 @@ export default function TextCard({
       <BookmarkLayoutAdaptingCard
         title={
           bookmark.title ? (
-            <Link href={`/dashboard/preview/${bookmark.id}`} draggable={false}>
+            <Link
+              href={href}
+              target={target}
+              onClick={onClick}
+              draggable={false}
+            >
               {bookmark.title}
             </Link>
           ) : undefined
         }
         content={
           <ClampedNote
-            bookmarkId={bookmark.id}
+            bookmark={bookmark}
             rowMaxHeightClass={
               isListRow ? (hasVisibleTitle ? "max-h-6" : "max-h-12") : undefined
             }
@@ -187,7 +202,9 @@ export default function TextCard({
               thumbnail(className)
             ) : (
               <Link
-                href={`/dashboard/preview/${bookmark.id}`}
+                href={href}
+                target={target}
+                onClick={onClick}
                 tabIndex={-1}
                 aria-hidden
                 draggable={false}
