@@ -213,9 +213,21 @@ export async function startBrowserInstance() {
       `[Crawler] Successfully resolved IP address, new address: ${redactUrlCredentials(webUrl.toString())}`,
     );
 
-    return await chromium.connectOverCDP(webUrl.toString(), {
+    const browser = await chromium.connectOverCDP(webUrl.toString(), {
       timeout: 5000,
     });
+    // Playwright's connectOverCDP sends Browser.setDownloadBehavior allowAndName
+    // into the worker's /tmp/playwright-artifacts-* for the default context,
+    // breaking the human's own Downloads. Hand download handling back to the browser.
+    try {
+      const cdp = await browser.newBrowserCDPSession();
+      await cdp.send("Browser.setDownloadBehavior", { behavior: "default" });
+    } catch (e) {
+      logger.warn(
+        `[Crawler] Failed to restore the browser's download behavior: ${e}`,
+      );
+    }
+    return browser;
   } else {
     logger.info(`Running in browserless mode`);
     return undefined;
