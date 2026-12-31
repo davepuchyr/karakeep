@@ -1,14 +1,35 @@
+import * as dns from "dns";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import serverConfig from "@karakeep/shared/config";
+import logger from "@karakeep/shared/logger";
 
 import {
   getDefaultBrowserContext,
   markAttachedDefaultContext,
   reapStaleContexts,
+  startBrowserInstance,
   trackContext,
   untrackContext,
 } from "./browser";
+
+const mocks = vi.hoisted(() => ({
+  connect: vi.fn(),
+  connectOverCDP: vi.fn(),
+}));
+
+vi.mock("patchright", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("patchright")>();
+  return {
+    ...actual,
+    chromium: {
+      ...actual.chromium,
+      connect: mocks.connect,
+      connectOverCDP: mocks.connectOverCDP,
+    },
+  };
+});
 
 function fakeContext() {
   return { close: vi.fn(async () => undefined) };
@@ -80,5 +101,121 @@ describe("default browser context attachment", () => {
       expect(context.close).not.toHaveBeenCalled();
       untrackContext(jobId);
     });
+  });
+});
+
+describe("startBrowserInstance", () => {
+  const original = {
+    browserWebUrl: serverConfig.crawler.browserWebUrl,
+    browserWebSocketUrl: serverConfig.crawler.browserWebSocketUrl,
+  };
+
+  beforeEach(() => {
+    mocks.connect.mockReset();
+    mocks.connectOverCDP.mockReset();
+    vi.spyOn(dns.promises, "lookup").mockResolvedValue({
+      address: "127.0.0.1",
+      family: 4,
+    } as never);
+    serverConfig.crawler.browserWebUrl = undefined;
+    serverConfig.crawler.browserWebSocketUrl = undefined;
+  });
+
+  afterEach(() => {
+    serverConfig.crawler.browserWebUrl = original.browserWebUrl;
+    serverConfig.crawler.browserWebSocketUrl = original.browserWebSocketUrl;
+    vi.restoreAllMocks();
+  });
+
+  it("restores the browser's own download behavior after connectOverCDP", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    const session = {
+      send: vi.fn(async (_method: string, _params?: unknown) => undefined),
+    };
+    const browser = {
+      newBrowserCDPSession: vi.fn(async () => session),
+    };
+    mocks.connectOverCDP.mockResolvedValue(browser);
+
+    const result = await startBrowserInstance();
+
+    expect(result).toBe(browser);
+    expect(mocks.connectOverCDP).toHaveBeenCalledTimes(1);
+    expect(browser.newBrowserCDPSession).toHaveBeenCalledTimes(1);
+    expect(session.send).toHaveBeenCalledTimes(1);
+    expect(session.send).toHaveBeenCalledWith("Browser.setDownloadBehavior", {
+      behavior: "default",
+    });
+    const params = session.send.mock.calls[0][1] as Record<string, unknown>;
+    expect(params).not.toHaveProperty("browserContextId");
+    expect(Object.keys(params)).toEqual(["behavior"]);
+    expect(mocks.connectOverCDP.mock.invocationCallOrder[0]).toBeLessThan(
+      browser.newBrowserCDPSession.mock.invocationCallOrder[0],
+    );
+    expect(
+      browser.newBrowserCDPSession.mock.invocationCallOrder[0],
+    ).toBeLessThan(session.send.mock.invocationCallOrder[0]);
+  });
+
+  it("does not touch download behavior when connecting over the websocket", async () => {
+    serverConfig.crawler.browserWebSocketUrl = "ws://127.0.0.1:9222";
+    const browser = {
+      newBrowserCDPSession: vi.fn(),
+    };
+    mocks.connect.mockResolvedValue(browser);
+
+    const result = await startBrowserInstance();
+
+    expect(result).toBe(browser);
+    expect(mocks.connect).toHaveBeenCalledTimes(1);
+    expect(mocks.connectOverCDP).not.toHaveBeenCalled();
+    expect(browser.newBrowserCDPSession).not.toHaveBeenCalled();
+  });
+
+  it("still returns the browser when creating the CDP session fails", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    const browser = {
+      newBrowserCDPSession: vi
+        .fn()
+        .mockRejectedValue(new Error("session boom")),
+    };
+    mocks.connectOverCDP.mockResolvedValue(browser);
+    const warnSpy = vi.spyOn(logger, "warn").mockReturnValue(logger as never);
+
+    await expect(startBrowserInstance()).resolves.toBe(browser);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "[Crawler] Failed to restore the browser's download behavior",
+      ),
+    );
+  });
+
+  it("still returns the browser when sending the restore command fails", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    const session = {
+      send: vi.fn(async () => {
+        throw new Error("send boom");
+      }),
+    };
+    const browser = {
+      newBrowserCDPSession: vi.fn(async () => session),
+    };
+    mocks.connectOverCDP.mockResolvedValue(browser);
+    const warnSpy = vi.spyOn(logger, "warn").mockReturnValue(logger as never);
+
+    await expect(startBrowserInstance()).resolves.toBe(browser);
+    expect(session.send).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "[Crawler] Failed to restore the browser's download behavior",
+      ),
+    );
+  });
+
+  it("propagates connectOverCDP failures", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    mocks.connectOverCDP.mockRejectedValue(new Error("connect boom"));
+
+    await expect(startBrowserInstance()).rejects.toThrow("connect boom");
   });
 });
