@@ -161,6 +161,7 @@ describe("startBrowserInstance", () => {
     serverConfig.crawler.browserWebSocketUrl = "ws://127.0.0.1:9222";
     const browser = {
       newBrowserCDPSession: vi.fn(),
+      contexts: vi.fn(() => []),
     };
     mocks.connect.mockResolvedValue(browser);
 
@@ -170,6 +171,107 @@ describe("startBrowserInstance", () => {
     expect(mocks.connect).toHaveBeenCalledTimes(1);
     expect(mocks.connectOverCDP).not.toHaveBeenCalled();
     expect(browser.newBrowserCDPSession).not.toHaveBeenCalled();
+    expect(browser.contexts).not.toHaveBeenCalled();
+  });
+
+  it("resets the emulated media on existing and newly adopted pages after connectOverCDP", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    const fakePage1 = {
+      emulateMedia: vi.fn(async (_options?: unknown) => undefined),
+    };
+    const fakePage2 = {
+      emulateMedia: vi.fn(async (_options?: unknown) => undefined),
+    };
+    const context = {
+      pages: vi.fn(() => [fakePage1]),
+      on: vi.fn(),
+    };
+    const session = {
+      send: vi.fn(async (_method: string, _params?: unknown) => undefined),
+    };
+    const browser = {
+      newBrowserCDPSession: vi.fn(async () => session),
+      contexts: vi.fn(() => [context]),
+    };
+    mocks.connectOverCDP.mockResolvedValue(browser);
+
+    const result = await startBrowserInstance();
+
+    const expectedMedia = {
+      colorScheme: null,
+      reducedMotion: null,
+      forcedColors: null,
+      contrast: null,
+    };
+    expect(result).toBe(browser);
+    expect(fakePage1.emulateMedia).toHaveBeenCalledTimes(1);
+    expect(fakePage1.emulateMedia).toHaveBeenCalledWith(expectedMedia);
+    expect(context.on).toHaveBeenCalledWith("page", expect.any(Function));
+    const handler = context.on.mock.calls[0][1] as (page: unknown) => unknown;
+    await handler(fakePage2);
+    expect(fakePage2.emulateMedia).toHaveBeenCalledWith(expectedMedia);
+
+    // The download-behavior restore still runs after connect.
+    expect(browser.newBrowserCDPSession).toHaveBeenCalledTimes(1);
+    expect(session.send).toHaveBeenCalledWith("Browser.setDownloadBehavior", {
+      behavior: "default",
+    });
+    expect(mocks.connectOverCDP.mock.invocationCallOrder[0]).toBeLessThan(
+      browser.newBrowserCDPSession.mock.invocationCallOrder[0],
+    );
+    expect(
+      browser.newBrowserCDPSession.mock.invocationCallOrder[0],
+    ).toBeLessThan(session.send.mock.invocationCallOrder[0]);
+  });
+
+  it("still returns the browser when resetting a page's emulated media fails", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    const fakePage = {
+      emulateMedia: vi.fn(async () => {
+        throw new Error("media boom");
+      }),
+    };
+    const context = {
+      pages: vi.fn(() => [fakePage]),
+      on: vi.fn(),
+    };
+    const session = {
+      send: vi.fn(async (_method: string, _params?: unknown) => undefined),
+    };
+    const browser = {
+      newBrowserCDPSession: vi.fn(async () => session),
+      contexts: vi.fn(() => [context]),
+    };
+    mocks.connectOverCDP.mockResolvedValue(browser);
+    const warnSpy = vi.spyOn(logger, "warn").mockReturnValue(logger as never);
+
+    await expect(startBrowserInstance()).resolves.toBe(browser);
+    expect(fakePage.emulateMedia).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "[Crawler] Failed to reset the page's emulated media",
+      ),
+    );
+  });
+
+  it("still returns the browser when there is no default context", async () => {
+    serverConfig.crawler.browserWebUrl = "http://127.0.0.1:9222";
+    const session = {
+      send: vi.fn(async (_method: string, _params?: unknown) => undefined),
+    };
+    const browser = {
+      newBrowserCDPSession: vi.fn(async () => session),
+      contexts: vi.fn(() => []),
+    };
+    mocks.connectOverCDP.mockResolvedValue(browser);
+    const warnSpy = vi.spyOn(logger, "warn").mockReturnValue(logger as never);
+
+    await expect(startBrowserInstance()).resolves.toBe(browser);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "[Crawler] Failed to reset the browser's emulated media",
+      ),
+    );
   });
 
   it("still returns the browser when creating the CDP session fails", async () => {

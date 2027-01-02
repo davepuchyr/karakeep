@@ -11,7 +11,7 @@ import { PlaywrightBlocker } from "@ghostery/adblocker-playwright";
 import { Mutex } from "async-mutex";
 // patchright is a drop-in Playwright fork that drives Chrome without enabling
 // the CDP Runtime domain, the most widely checked automation signal.
-import { Browser, BrowserContext, chromium } from "patchright";
+import { Browser, BrowserContext, chromium, Page } from "patchright";
 import { z } from "zod";
 
 import serverConfig from "@karakeep/shared/config";
@@ -225,6 +225,32 @@ export async function startBrowserInstance() {
     } catch (e) {
       logger.warn(
         `[Crawler] Failed to restore the browser's download behavior: ${e}`,
+      );
+    }
+    // Playwright's connectOverCDP applies a default "light" color-scheme
+    // emulation to the default context's pages (existing and newly adopted),
+    // overriding the browser's own prefers-color-scheme. Reset the emulated
+    // media so pages fall back to the browser's real preference.
+    try {
+      const context = getDefaultBrowserContext(browser);
+      const resetMedia = (page: Page) =>
+        page
+          .emulateMedia({
+            colorScheme: null,
+            reducedMotion: null,
+            forcedColors: null,
+            contrast: null,
+          })
+          .catch((e) => {
+            logger.warn(
+              `[Crawler] Failed to reset the page's emulated media: ${e}`,
+            );
+          });
+      for (const page of context.pages()) await resetMedia(page);
+      context.on("page", resetMedia);
+    } catch (e) {
+      logger.warn(
+        `[Crawler] Failed to reset the browser's emulated media: ${e}`,
       );
     }
     return browser;
